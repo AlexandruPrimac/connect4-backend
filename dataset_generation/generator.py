@@ -34,8 +34,10 @@ from typing import List, Dict, Optional
 
 import pandas as pd  # type: ignore
 
-from connect4_game import Game, Board, Player
-from connect4_ai.player import AIPlayer
+# Use the optimised game and board implementations by default
+from connect4_game.game_optimised import GameOptimised as Game
+from connect4_game.board_optimised import BoardOptimised as Board, Player
+from connect4_ai import AIPlayer
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +109,7 @@ def generate_self_play_dataset(
 
     data: List[Dict] = []
 
-    # Instantiate self-play AIs
+    # Instantiate self-play AIs using the optimised implementation
     ai1 = AIPlayer(ai_difficulty_player1)
     ai2 = AIPlayer(ai_difficulty_player2)
     strong_ai: Optional[AIPlayer] = None
@@ -116,9 +118,11 @@ def generate_self_play_dataset(
 
     for game_index in range(num_games):
         game = Game()
+        # Initialise the players.  GameOptimised expects positional
+        # identifiers (p1, p2) rather than keyword arguments.
         game.set_players(
-            player_1_id=f"AI1_{game_index}",
-            player_2_id=f"AI2_{game_index}",
+            f"AI1_{game_index}",
+            f"AI2_{game_index}",
         )
         turn = 1
         moves_history: List[Dict] = []
@@ -126,12 +130,9 @@ def generate_self_play_dataset(
         while not game.is_finished():
             current_player = game.current_player
 
-            # Copy board state for computing features
-            board_snapshot = Board(
-                ROWS=game.board.ROWS,
-                COLS=game.board.COLS,
-                grid=[row[:] for row in game.board.grid],
-            )
+            # Clone the board state for computing features.  The optimised
+            # bitboard implementation supports fast cloning via ``clone``.
+            board_snapshot = game.board.clone()
 
             # Select appropriate AI
             ai = ai1 if current_player == Player.PLAYER_1 else ai2

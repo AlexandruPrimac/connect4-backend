@@ -30,7 +30,20 @@ Usage:
 
 """
 
-from .board import Board, Player
-from .game import Game
+"""
+Optimised Connect4 game package.
+
+This package exposes the high performance bitboard implementation of
+Connect Four.  It re-exports the optimised classes for the board and
+game so that ``from connect4_game import Board, Player, Game`` will
+automatically use the best available versions.  The legacy
+implementations have been moved to ``archived.connect4_game``.
+"""
+
+# Import the bitboard-based optimised classes by default.  Player is
+# re-exported from ``board_optimised`` for consistency with the rest
+# of the codebase.
+from .board_optimised import BoardOptimised as Board, Player  # noqa: F401
+from .game_optimised import GameOptimised as Game            # noqa: F401
 
 __all__ = ["Board", "Player", "Game"]

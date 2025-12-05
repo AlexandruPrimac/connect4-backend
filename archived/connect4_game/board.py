@@ -1,20 +1,9 @@
 """
-connect4_game.board
-====================
+Legacy Connect4 board implementation.
 
-This module defines the core data structures and logic for the Connect
-Four board.  It is a direct adaptation of the legacy implementation
-provided with the assignment but packaged in a way that makes it
-importable as part of the larger machine‐learning project.  The Board
-class stores the grid state and exposes utility methods for
-manipulating and inspecting the board.  The Player enumeration
-represents the two possible players and exposes a convenient
-``opponent`` property to easily switch turns.
-
-The default board size is 6 rows by 7 columns, matching the
-traditional Connect Four game.  Alternative board sizes can be
-supplied via constructor arguments for testing or experimentation.
-
+This module defines the original (non‑optimised) data structures and
+logic for the Connect Four board.  It has been archived in favour of
+the optimised bitboard version in ``connect4_game.board_optimised``.
 """
 
 from __future__ import annotations

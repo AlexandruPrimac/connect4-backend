@@ -1,17 +1,11 @@
 """
-connect4_ai.player
-==================
+Legacy connect4_ai.player module.
 
 This module exposes a concrete AI player implementation for Connect
-Four.  It uses Monte Carlo Tree Search (MCTS) to select moves and can
-adjust its strength via a ``difficulty`` parameter.  The AI can also
-provide an estimate of the probability of winning from the current
-position based on a configurable number of random playouts.
-
-The class is designed to be a drop-in replacement for the placeholder
-``AIPlayer`` defined in the legacy engine.  It operates entirely on
-instances of :class:`connect4_game.board.Board` and therefore
-integrates seamlessly with the rest of the game logic.
+Four based on the non‑optimised Monte Carlo Tree Search (MCTS).  It
+operates on the legacy Board class defined in ``archived.connect4_game``
+and is retained for backwards compatibility.  The main application
+uses the optimised AI found in ``connect4_ai.player_optimised``.
 """
 
 from __future__ import annotations
@@ -19,7 +13,7 @@ from __future__ import annotations
 import logging
 from typing import Optional, Tuple
 
-from connect4_game import Board, Player
+from archived.connect4_game import Board, Player  # type: ignore
 from .mcts import MCTS
 
 logger = logging.getLogger(__name__)

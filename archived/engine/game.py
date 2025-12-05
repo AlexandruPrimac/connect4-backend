@@ -227,9 +227,9 @@ class Game:
         duration = 0
         if self.start_time:
             try:
-                from datetime import datetime
-                start = datetime.fromisoformat(self.start_time.replace("Z", "+00:00"))
-                end = datetime.fromisoformat(end_time.replace("Z", "+00:00"))
+                from datetime import datetime as _dt
+                start = _dt.fromisoformat(self.start_time.replace("Z", "+00:00"))
+                end = _dt.fromisoformat(end_time.replace("Z", "+00:00"))
                 duration = int((end - start).total_seconds())
             except Exception as e:
                 logger.warning(f"Could not calculate game duration: {e}")

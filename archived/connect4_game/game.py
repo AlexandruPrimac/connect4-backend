@@ -1,21 +1,16 @@
 """
-connect4_game.game
-===================
+Legacy Connect4 game implementation.
 
 This module defines the high level `Game` class for orchestrating a
 Connect Four match.  It manages player identities, turn ordering,
 tracking of winner/draw conditions and provides helper methods to
-advance the game state.  The implementation mirrors the legacy game
-logic supplied with the assignment but is packaged to be reusable as
+advance the game state.  The implementation here mirrors the legacy
+game logic supplied with the assignment but is packaged to be reusable as
 part of the AI and dataset generation infrastructure.
 
-The `Game` class encapsulates a `Board` instance from
-``connect4_game.board`` and exposes convenience methods for applying
-moves, resetting the game and serialising the current state to a
-dictionary.  Telemetry and messaging hooks are present as stub
-methods; these can be implemented to integrate with RabbitMQ or other
-messaging frameworks when embedding the game into the broader
-platform.
+These implementations have been superseded by the optimised versions in
+``connect4_game.game_optimised`` and remain here solely for historical
+reference.
 """
 
 from __future__ import annotations

@@ -3,7 +3,9 @@ Game Service - handles game instance management and business logic.
 """
 import logging
 from typing import Dict, Optional
-from engine import Game
+# Import the optimised Game from connect4_game.  The legacy engine has
+# been archived and should no longer be used.
+from connect4_game import Game
 from backend.models import CreateGameRequest, MoveRequest
 
 logger = logging.getLogger(__name__)

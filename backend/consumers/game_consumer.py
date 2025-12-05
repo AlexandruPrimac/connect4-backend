@@ -9,7 +9,8 @@ import logging
 import uuid
 import threading
 from typing import Dict, List, Any
-from engine import Game
+# Use the optimised Game implementation; the legacy engine has been archived.
+from connect4_game import Game  # type: ignore
 from backend.services import GameService, RabbitMQService
 from backend.config import config
 

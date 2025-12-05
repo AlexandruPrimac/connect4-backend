@@ -5,7 +5,10 @@ import logging
 from fastapi import APIRouter, HTTPException
 from backend.models import CreateGameRequest, MoveRequest, AIMoveRequest
 from backend.services import GameService
-from engine import ai
+# Import the optimised AI player.  The old placeholder AI in the engine has
+# been archived.  ``connect4_ai.AIPlayer`` uses a performant MCTS-based
+# implementation.
+from connect4_ai import AIPlayer
 
 logger = logging.getLogger(__name__)
 
@@ -94,8 +97,8 @@ def post_ai_move(game_id: str, ai_request: AIMoveRequest = None):
     # Get difficulty from request or default
     difficulty = ai_request.difficulty if ai_request else 5
 
-    # TODO: PLACEHOLDER - Replace with actual AI implementation
-    ai_player = ai.AIPlayer(difficulty=difficulty)
+    # Instantiate an optimised AI player using the requested difficulty.
+    ai_player = AIPlayer(difficulty=difficulty)
     column = ai_player.choose_move(game.board, game.current_player)
 
     if column is None:

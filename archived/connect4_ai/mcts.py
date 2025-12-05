@@ -1,44 +1,11 @@
 """
-connect4_ai.mcts
-================
+Legacy MCTS implementation for Connect Four.
 
 This module provides a generic Monte Carlo Tree Search (MCTS) engine
-tailored for the Connect Four game defined in ``connect4_game``.
-MCTS is a powerful heuristic search algorithm commonly used for
-decision making in games.  It builds a search tree by iteratively
-selecting promising nodes, expanding the tree with new moves,
-simulating random playouts and backpropagating the results to update
-the statistics of nodes.  The implementation here follows the
-classical UCT (Upper Confidence bound applied to Trees) variant.
-
-Usage
------
-To choose a move for a given board position and player:
-
-    from connect4_game import Board, Player
-    from connect4_ai.mcts import MCTS
-
-    board = Board()
-    mcts = MCTS(iterations=1000)
-    best_move, win_prob = mcts.search(board, Player.PLAYER_1)
-    print(f"Best move: {best_move}, estimated win probability: {win_prob:.2f}")
-
-The ``win_prob`` returned is an estimate of the chance that the
-supplied player eventually wins assuming random play from the current
-position.  It is computed as the ratio of wins to visits at the root
-node and should not be taken as an exact probability, especially for
-small iteration counts.
-
-Notes
------
-* The algorithm does not account for symmetry or transposition of
-  states; each node is treated as unique based on the sequence of
-  moves leading to it.  While transposition tables can improve
-  performance, they are omitted here for clarity.
-* Draw outcomes are handled by awarding half a point to both players
-  during backpropagation.
-* The exploration constant ``c`` can be tuned to balance exploration
-  and exploitation.  A common default is ``math.sqrt(2)``.
+tailored for the Connect Four game defined in ``archived.connect4_game``.
+It mirrors the original implementation that operated on the non‑optimised
+board.  It has been archived in favour of the optimised version in
+``connect4_ai.mcts_optimised`` but remains here for completeness.
 """
 
 from __future__ import annotations
@@ -49,7 +16,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from connect4_game import Board, Player
+from archived.connect4_game import Board, Player  # type: ignore
 
 
 @dataclass
