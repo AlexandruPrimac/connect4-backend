@@ -26,6 +26,8 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
+import ast
+
 # -------------------------------------------------------------------
 # DATA LOADING
 # -------------------------------------------------------------------
@@ -72,6 +74,12 @@ def train_rf_classifier(X, y, name: str):
     return clf
 
 
+def parse_board_string(x):
+    if isinstance(x, list):  # parquet or already parsed
+        return x
+    return ast.literal_eval(x)  # safely convert string → list
+
+
 # -------------------------------------------------------------------
 # MAIN PIPELINE
 # -------------------------------------------------------------------
@@ -88,6 +96,7 @@ def main():
 
     logger.info(f"Loading dataset from: {data_path}")
     df = load_dataset(data_path)
+    df["flattened_board"] = df["flattened_board"].apply(parse_board_string)
 
     # ---------------------------------------------------------
     # POLICY MODEL
