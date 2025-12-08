@@ -1,0 +1,21 @@
+# --- Web Framework ---
+fastapi
+uvicorn[standard]
+
+# --- Data & Training ---
+numpy
+pandas
+scikit-learn
+joblib
+
+# --- Utilities ---
+python-dotenv
+tqdm
+psutil
+requests
+
+# --- for RabbitMQ platform integration ---
+pika
+
+# --- Optional: For Python 3.12 compatibility if using pika(i just used different python version) < 1.3 ---
+pyasyncore
