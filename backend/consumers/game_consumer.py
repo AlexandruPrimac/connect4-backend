@@ -9,7 +9,7 @@ import logging
 import uuid
 import threading
 from typing import Dict, List, Any
-from connect4_game import Game  # type: ignore
+from connect4_game import Game
 from backend.services import GameService, RabbitMQService
 from backend.config import config
 
@@ -157,11 +157,11 @@ class GameConsumer:
 
         # Set player information
         game.set_players(
-            player_1_id=player_1_data.get("playerId"),
-            player_2_id=player_2_data.get("playerId"),
-            player_1_name=player_1_data.get("playerName", "Player 1"),
-            player_2_name=player_2_data.get("playerName", "Player 2"),
-            platform_game_id=match_id
+            player_1_data.get("playerId"),
+            player_2_data.get("playerId"),
+            player_1_data.get("playerName", "Player 1"),
+            player_2_data.get("playerName", "Player 2"),
+            match_id,
         )
 
         # Store reference to consumer for game-end callbacks
@@ -209,12 +209,7 @@ class GameConsumer:
             self.player_tokens[match_id][player_id] = token
 
             # Generate player URL matching spec format
-            player_url = (
-                f"{base_url}/play/{match_id}"
-                f"?playerId={player_id}"
-                f"&side={side}"
-                f"&token={token}"
-            )
+            player_url = f"{base_url}/game/{match_id}/{side[1:]}"
 
             player_urls.append({
                 "playerId": player_id,

@@ -5,10 +5,12 @@ import logging
 from fastapi import APIRouter, HTTPException
 from backend.models import CreateGameRequest, MoveRequest, AIMoveRequest
 from backend.services import GameService
+from connect4_ai.player_optimised import AIPlayer
+
 # Import the optimised AI player.  The old placeholder AI in the engine has
 # been archived.  ``connect4_ai.AIPlayer`` uses a performant MCTS-based
 # implementation.
-from connect4_ai import AIPlayer
+
 
 logger = logging.getLogger(__name__)
 

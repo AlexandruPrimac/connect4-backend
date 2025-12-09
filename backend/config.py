@@ -18,6 +18,8 @@ class Config:
     FASTAPI_HOST: str = os.getenv("FASTAPI_HOST", "0.0.0.0")
     FASTAPI_PORT: int = int(os.getenv("FASTAPI_PORT", "8000"))
 
+    GAME_PORT: int = int(os.getenv("GAME_PORT", "8001"))
+
     # RabbitMQ settings
     RABBITMQ_HOST: str = os.getenv("RABBITMQ_HOST", "localhost")
     RABBITMQ_PORT: int = int(os.getenv("RABBITMQ_PORT", "5672"))
@@ -26,7 +28,7 @@ class Config:
 
     # Game service settings
     GAME_ID: str = os.getenv("GAME_ID", "11111111-1111-1111-1111-111111111111")
-    GAME_SERVER_URL: str = os.getenv("GAME_SERVER_URL", f"http://localhost:{FASTAPI_PORT}")
+    GAME_SERVER_URL: str = os.getenv("GAME_SERVER_URL", f"http://localhost:{GAME_PORT}")
 
     # CORS settings
     CORS_ORIGINS: list = ["*"]  # In production, restrict this

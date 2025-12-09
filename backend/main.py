@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import config
 from backend.services import GameService
-from backend.routes import game_router, setup_static_routes
+from backend.routes import game_router
 import backend.routes.game_routes as game_routes_module
 
 # Configure logging
@@ -57,9 +57,6 @@ def read_root():
             "list_games": "GET /games",
         }
     }
-
-# Setup static file serving (must be last)
-setup_static_routes(app)
 
 
 def get_game_service() -> GameService:
