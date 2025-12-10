@@ -1,8 +1,9 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Any
 import uuid
 import logging
+from datetime import datetime
 
 from .board_optimised import BoardOptimised, Player
 
@@ -18,12 +19,26 @@ class GameOptimised:
     player_1_name: Optional[str] = None
     player_2_name: Optional[str] = None
     platform_game_id: Optional[str] = None
+    ai_difficulty: Optional[int] = None  # AI difficulty level (1-10) if playing against AI
+
+    # Player metadata objects (from backend.models.Player)
+    player_1_metadata: Optional[Any] = None
+    player_2_metadata: Optional[Any] = None
 
     current_player: Player = Player.PLAYER_1
     winner: Optional[Player] = None
     is_draw: bool = False
     last_move: Optional[Dict[str, int]] = None
+    winning_positions: Optional[List[Dict[str, int]]] = None
     move_count: int = 0
+
+    # Game timing
+    start_time: Optional[datetime] = None
+    end_time: Optional[datetime] = None
+
+    # Individual player move tracking
+    player_1_moves: int = 0
+    player_2_moves: int = 0
 
     def set_players(self, p1: str, p2: str, player_1_name=None, player_2_name=None, platform_game_id=None):
         self.player_1_id = p1
@@ -31,6 +46,9 @@ class GameOptimised:
         self.player_1_name = player_1_name or "Player 1"
         self.player_2_name = player_2_name or "Player 2"
         self.platform_game_id = platform_game_id
+        # Start the game timer when players are set
+        if self.start_time is None:
+            self.start_time = datetime.utcnow()
 
     def reset(self):
         self.board.reset()
@@ -38,7 +56,12 @@ class GameOptimised:
         self.winner = None
         self.is_draw = False
         self.last_move = None
+        self.winning_positions = None
         self.move_count = 0
+        self.player_1_moves = 0
+        self.player_2_moves = 0
+        self.start_time = datetime.utcnow()
+        self.end_time = None
 
     def apply_move(self, column: int):
         if self.is_finished():
@@ -51,12 +74,23 @@ class GameOptimised:
         self.last_move = {"row": row, "col": column}
         self.move_count += 1
 
+        # Track individual player moves
+        if self.current_player == Player.PLAYER_1:
+            self.player_1_moves += 1
+        else:
+            self.player_2_moves += 1
+
         if self.board.has_winner(self.current_player):
             self.winner = self.current_player
+            positions = self.board.get_winning_positions(self.current_player)
+            self.winning_positions = positions or None
+            self.end_time = datetime.utcnow()
             return
 
         if self.board.is_full():
             self.is_draw = True
+            self.winning_positions = None
+            self.end_time = datetime.utcnow()
             return
 
         self.current_player = self.current_player.opponent
@@ -67,14 +101,75 @@ class GameOptimised:
     def is_finished(self) -> bool:
         return self.winner is not None or self.is_draw
 
+    def get_game_duration_seconds(self) -> Optional[float]:
+        """
+        Calculate the game duration in seconds.
+
+        Returns:
+            Game duration in seconds, or None if game hasn't started/ended
+        """
+        if self.start_time is None:
+            return None
+
+        end = self.end_time if self.end_time is not None else datetime.utcnow()
+        duration = (end - self.start_time).total_seconds()
+        return round(duration, 2)
+
+    def get_player_metadata(self, player_id: str) -> Optional[Any]:
+        """
+        Get player metadata for a given player ID.
+
+        Args:
+            player_id: The player ID to look up
+
+        Returns:
+            Player metadata object if found, None otherwise
+        """
+        if self.player_1_metadata and self.player_1_metadata.player_id == player_id:
+            return self.player_1_metadata
+        if self.player_2_metadata and self.player_2_metadata.player_id == player_id:
+            return self.player_2_metadata
+        return None
+
     def to_dict(self) -> Dict:
-        return {
+        result = {
             "game_id": self.game_id,
             "board": self.board.as_matrix(),
             "current_player": self.current_player.value,
             "winner": None if self.winner is None else self.winner.value,
             "is_draw": self.is_draw,
             "last_move": self.last_move,
+            "winning_positions": self.winning_positions,
             "valid_moves": self.get_valid_moves(),
             "move_count": self.move_count,
         }
+
+        # Add player metadata if available
+        players = []
+        if self.player_1_metadata:
+            players.append({
+                "playerId": self.player_1_metadata.player_id,
+                "playerName": self.player_1_metadata.player_name,
+                "side": self.player_1_metadata.side,
+                "playerType": self.player_1_metadata.player_type,
+                "discriminator": self.player_1_metadata.discriminator,
+                "pfpUrl": self.player_1_metadata.pfp_url,
+                "wins": self.player_1_metadata.wins,
+                "gamesPlayed": self.player_1_metadata.games_played,
+            })
+        if self.player_2_metadata:
+            players.append({
+                "playerId": self.player_2_metadata.player_id,
+                "playerName": self.player_2_metadata.player_name,
+                "side": self.player_2_metadata.side,
+                "playerType": self.player_2_metadata.player_type,
+                "discriminator": self.player_2_metadata.discriminator,
+                "pfpUrl": self.player_2_metadata.pfp_url,
+                "wins": self.player_2_metadata.wins,
+                "gamesPlayed": self.player_2_metadata.games_played,
+            })
+
+        if players:
+            result["players"] = players
+
+        return result

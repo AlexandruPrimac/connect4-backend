@@ -7,83 +7,18 @@ Achievements are sent to the platform-core backend via RabbitMQ messages.
 
 from typing import List, Dict, Any, Optional
 from datetime import datetime
-from connect4_game import Game, Player, Board
-
-
-class AchievementDefinition:
-    """Definition of an achievement with its properties"""
-
-    def __init__(
-        self,
-        achievement_id: str,
-        name: str,
-        description: str,
-        category: str = "gameplay"
-    ):
-        self.achievement_id = achievement_id
-        self.name = name
-        self.description = description
-        self.category = category
+from connect4_game import Game, Player
+from .achievement_definitions import ACHIEVEMENTS, AchievementDefinition
+from .achievement_checker import ACHIEVEMENT_CHECKERS
 
 
 class AchievementService:
     """Service to calculate achievements based on game state"""
 
-    # Achievement definitions
-    ACHIEVEMENTS = {
-        "first_win": AchievementDefinition(
-            "first_win",
-            "First Victory",
-            "Win your first game",
-            "milestone"
-        ),
-        "perfect_game": AchievementDefinition(
-            "perfect_game",
-            "Perfect Game",
-            "Win in 7 moves or less",
-            "skill"
-        ),
-        "speed_demon": AchievementDefinition(
-            "speed_demon",
-            "Speed Demon",
-            "Win in 10 moves or less",
-            "skill"
-        ),
-        "close_call": AchievementDefinition(
-            "close_call",
-            "Close Call",
-            "Complete a game with 40 or more moves",
-            "endurance"
-        ),
-        "comeback_victory": AchievementDefinition(
-            "comeback_victory",
-            "Comeback Victory",
-            "Win after the board is more than 75% full",
-            "skill"
-        ),
-        "center_control": AchievementDefinition(
-            "center_control",
-            "Center Control",
-            "Win with a piece in the center column (column 3)",
-            "strategy"
-        ),
-        "flawless_victory": AchievementDefinition(
-            "flawless_victory",
-            "Flawless Victory",
-            "Win without opponent getting three in a row",
-            "domination"
-        ),
-        "draw_master": AchievementDefinition(
-            "draw_master",
-            "Draw Master",
-            "Force a draw in a game",
-            "defense"
-        ),
-    }
-
     def __init__(self):
         """Initialize the achievement service"""
-        pass
+        self.achievements = ACHIEVEMENTS
+        self.checkers = ACHIEVEMENT_CHECKERS
 
     def calculate_achievements(self, game: Game) -> List[Dict[str, Any]]:
         """
@@ -104,96 +39,227 @@ class AchievementService:
         player_1_id = game.player_1_id
         player_2_id = game.player_2_id
 
-        # Determine winner
+        # Determine winner and loser
         winner_id = None
         loser_id = None
         if game.winner:
             winner_id = player_1_id if game.winner == Player.PLAYER_1 else player_2_id
             loser_id = player_2_id if game.winner == Player.PLAYER_1 else player_1_id
 
-        # Check each achievement type
-        if game.winner:
-            # First Win - every win unlocks this (platform will dedupe)
-            achievements.append(self._create_achievement(
-                "first_win",
-                winner_id,
-                {"game_id": str(game.game_id), "opponent_id": loser_id}
-            ))
+        # Check achievements for each player
+        for player, player_id in [(Player.PLAYER_1, player_1_id), (Player.PLAYER_2, player_2_id)]:
+            # Get player metadata for cumulative achievements
+            player_metadata = game.get_player_metadata(player_id)
 
-            # Perfect Game - win in 7 moves or less
-            if game.move_count <= 7:
-                achievements.append(self._create_achievement(
-                    "perfect_game",
-                    winner_id,
-                    {"moves": game.move_count, "opponent_id": loser_id}
-                ))
+            # Additional context for achievement checks
+            context = {
+                'ai_difficulty': game.ai_difficulty,
+                'player_metadata': player_metadata
+            }
 
-            # Speed Demon - win in 10 moves or less
-            if game.move_count <= 10:
-                achievements.append(self._create_achievement(
-                    "speed_demon",
-                    winner_id,
-                    {"moves": game.move_count, "opponent_id": loser_id}
-                ))
+            for achievement_id, checker_func in self.checkers.items():
+                achievement_def = self.achievements.get(achievement_id)
 
-            # Comeback Victory - win after board is 75%+ full
-            if game.move_count >= 32:  # 32 out of 42 spaces = ~76%
-                achievements.append(self._create_achievement(
-                    "comeback_victory",
-                    winner_id,
-                    {"moves": game.move_count, "board_fill": f"{(game.move_count/42)*100:.1f}%"}
-                ))
+                # For cumulative achievements, only send if progress was updated this game
+                if achievement_def and achievement_def.achievement_type == "cumulative":
+                    if player_metadata:
+                        progress = self._calculate_cumulative_progress(
+                            achievement_id,
+                            achievement_def,
+                            player_metadata
+                        )
 
-            # Center Control - check if winner has piece in center column
-            if self._has_center_column_piece(game.board, game.winner):
-                achievements.append(self._create_achievement(
-                    "center_control",
-                    winner_id,
-                    {"winning_player": game.winner.name}
-                ))
+                        if progress is not None:
+                            # Determine if this achievement was updated this game
+                            was_updated = self._was_achievement_updated(
+                                achievement_id,
+                                game,
+                                player,
+                                progress
+                            )
 
-            # Flawless Victory - check if opponent never got 3 in a row
-            opponent = Player.PLAYER_2 if game.winner == Player.PLAYER_1 else Player.PLAYER_1
-            if not self._has_three_in_row(game.board, opponent):
-                achievements.append(self._create_achievement(
-                    "flawless_victory",
-                    winner_id,
-                    {"opponent_id": loser_id}
-                ))
+                            # Only send if the achievement was actually updated
+                            if was_updated:
+                                # Check if milestone is reached using checker function
+                                is_unlocked = checker_func(game, player, **context)
 
-        # Close Call - game with 40+ moves (for both players)
-        if game.move_count >= 40:
-            achievements.append(self._create_achievement(
-                "close_call",
-                player_1_id,
-                {"moves": game.move_count, "outcome": "WIN" if game.winner == Player.PLAYER_1 else "DRAW" if game.is_draw else "LOSS"}
-            ))
-            achievements.append(self._create_achievement(
-                "close_call",
-                player_2_id,
-                {"moves": game.move_count, "outcome": "WIN" if game.winner == Player.PLAYER_2 else "DRAW" if game.is_draw else "LOSS"}
-            ))
-
-        # Draw Master - force a draw
-        if game.is_draw:
-            achievements.append(self._create_achievement(
-                "draw_master",
-                player_1_id,
-                {"moves": game.move_count, "opponent_id": player_2_id}
-            ))
-            achievements.append(self._create_achievement(
-                "draw_master",
-                player_2_id,
-                {"moves": game.move_count, "opponent_id": player_1_id}
-            ))
+                                # Send cumulative achievement with current progress
+                                metadata = self._build_metadata(
+                                    achievement_id,
+                                    game,
+                                    player,
+                                    player_id,
+                                    player_1_id if player_id == player_2_id else player_2_id,
+                                    achievement_def,
+                                    progress,
+                                    is_unlocked  # Pass whether it's unlocked
+                                )
+                                achievements.append(self._create_achievement(
+                                    achievement_id,
+                                    player_id,
+                                    metadata,
+                                    progress
+                                ))
+                else:
+                    # For binary achievements, only send when unlocked
+                    if checker_func(game, player, **context):
+                        metadata = self._build_metadata(
+                            achievement_id,
+                            game,
+                            player,
+                            player_id,
+                            player_1_id if player_id == player_2_id else player_2_id,
+                            achievement_def
+                        )
+                        achievements.append(self._create_achievement(
+                            achievement_id,
+                            player_id,
+                            metadata
+                        ))
 
         return achievements
+
+    def _was_achievement_updated(
+        self,
+        achievement_id: str,
+        game: Game,
+        player: Player,
+        current_progress: int
+    ) -> bool:
+        """
+        Determine if an achievement's progress was updated this game.
+
+        Args:
+            achievement_id: Achievement ID
+            game: The game instance
+            player: The player
+            current_progress: Current progress value
+
+        Returns:
+            True if the achievement was updated this game
+        """
+        # Games played achievements: always updated (everyone played)
+        if "games_played" in achievement_id:
+            return True
+
+        # Games win achievements: only updated if player won this game
+        if "games_win" in achievement_id:
+            return game.winner == player
+
+        # For any other cumulative achievements, check if progress > 0
+        return current_progress > 0
+
+    def _calculate_cumulative_progress(
+        self,
+        achievement_id: str,
+        achievement_def: Any,
+        player_metadata: Any
+    ) -> Optional[int]:
+        """
+        Calculate progress for cumulative achievements
+
+        Args:
+            achievement_id: Achievement ID
+            achievement_def: Achievement definition
+            player_metadata: Player metadata with stats
+
+        Returns:
+            Current progress value or None
+        """
+        if "games_win" in achievement_id:
+            return player_metadata.wins
+        elif "games_played" in achievement_id:
+            return player_metadata.games_played
+        return None
+
+    def _build_metadata(
+        self,
+        achievement_id: str,
+        game: Game,
+        player: Player,
+        player_id: str,
+        opponent_id: str,
+        achievement_def: Any = None,
+        progress: Optional[int] = None,
+        is_unlocked: bool = False
+    ) -> Dict[str, Any]:
+        """
+        Build metadata for an achievement based on its type
+
+        Args:
+            achievement_id: The achievement ID
+            game: The game instance
+            player: The player who unlocked the achievement
+            player_id: Player's ID
+            opponent_id: Opponent's ID
+            achievement_def: Achievement definition
+            progress: Current progress (for cumulative achievements)
+            is_unlocked: Whether the achievement was just unlocked
+
+        Returns:
+            Metadata dictionary
+        """
+        metadata = {}
+
+        # Common metadata for all achievements
+        if game.winner:
+            metadata["opponent_id"] = opponent_id
+
+        # Achievement-specific metadata
+        if achievement_id in ["first_win"]:
+            metadata["game_id"] = str(game.game_id)
+
+        if achievement_id in ["perfect_game", "speed_demon", "comeback_victory", "close_call", "draw_master"]:
+            metadata["moves"] = game.move_count
+
+        if achievement_id == "comeback_victory":
+            metadata["board_fill"] = f"{(game.move_count/42)*100:.1f}%"
+
+        if achievement_id == "center_control":
+            metadata["winning_player"] = player.name
+
+        if achievement_id == "close_call":
+            if game.winner == player:
+                metadata["outcome"] = "WIN"
+            elif game.is_draw:
+                metadata["outcome"] = "DRAW"
+            else:
+                metadata["outcome"] = "LOSS"
+
+        # AI difficulty achievements metadata
+        if achievement_id.startswith("ai_") and game.ai_difficulty:
+            metadata["ai_difficulty"] = game.ai_difficulty
+            from .achievement_definitions import Difficulty
+            metadata["difficulty_name"] = Difficulty.get_difficulty_name(game.ai_difficulty)
+
+        # Cumulative achievements metadata
+        if achievement_def and achievement_def.achievement_type == "cumulative":
+            if progress is not None and achievement_def.target_value:
+                metadata["progress"] = progress
+                metadata["target"] = achievement_def.target_value
+                # Use is_unlocked to determine if milestone was just reached
+                metadata["completed"] = is_unlocked
+                metadata["percentage"] = min(100, int((progress / achievement_def.target_value) * 100))
+
+        # Add achievement properties
+        if achievement_def:
+            metadata["achievement_type"] = achievement_def.achievement_type
+            metadata["category"] = achievement_def.category
+            metadata["points"] = achievement_def.points
+            if achievement_def.icon_url:
+                metadata["icon_url"] = achievement_def.icon_url
+            # For binary achievements, they're always completed when sent
+            if achievement_def.achievement_type == "binary":
+                metadata["completed"] = True
+
+        return metadata
 
     def _create_achievement(
         self,
         achievement_id: str,
         player_id: str,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: Optional[Dict[str, Any]] = None,
+        progress: Optional[int] = None
     ) -> Dict[str, Any]:
         """
         Create an achievement dictionary in the format expected by platform
@@ -206,9 +272,9 @@ class AchievementService:
         Returns:
             Achievement dictionary
         """
-        achievement = self.ACHIEVEMENTS.get(achievement_id)
+        achievement = self.achievements.get(achievement_id)
 
-        return {
+        result = {
             "achievementId": achievement_id,
             "achievementName": achievement.name if achievement else achievement_id,
             "playerId": player_id,
@@ -216,73 +282,11 @@ class AchievementService:
             "metadata": metadata or {}
         }
 
-    def _has_center_column_piece(self, board: Board, player: Player) -> bool:
-        """
-        Check if player has a piece in the center column (column 3)
+        # Add progress field for cumulative achievements
+        if progress is not None:
+            result["progress"] = progress
 
-        Args:
-            board: The game board
-            player: The player to check
-
-        Returns:
-            True if player has a piece in center column
-        """
-        matrix = board.as_matrix()
-        center_col = 3  # 0-indexed, so column 3 is the center of 7 columns
-
-        for row in range(6):
-            if matrix[row][center_col] == (1 if player == Player.PLAYER_1 else 2):
-                return True
-
-        return False
-
-    def _has_three_in_row(self, board: Board, player: Player) -> bool:
-        """
-        Check if player has three pieces in a row (horizontal, vertical, or diagonal)
-
-        Args:
-            board: The game board
-            player: The player to check
-
-        Returns:
-            True if player has three in a row anywhere
-        """
-        matrix = board.as_matrix()
-        player_num = 1 if player == Player.PLAYER_1 else 2
-
-        # Check horizontal
-        for row in range(6):
-            for col in range(5):  # 0-4, checking col, col+1, col+2
-                if (matrix[row][col] == player_num and
-                    matrix[row][col + 1] == player_num and
-                    matrix[row][col + 2] == player_num):
-                    return True
-
-        # Check vertical
-        for row in range(4):  # 0-3, checking row, row+1, row+2
-            for col in range(7):
-                if (matrix[row][col] == player_num and
-                    matrix[row + 1][col] == player_num and
-                    matrix[row + 2][col] == player_num):
-                    return True
-
-        # Check diagonal (bottom-left to top-right)
-        for row in range(3, 6):  # Start from row 3 and go down
-            for col in range(5):  # Columns 0-4
-                if (matrix[row][col] == player_num and
-                    matrix[row - 1][col + 1] == player_num and
-                    matrix[row - 2][col + 2] == player_num):
-                    return True
-
-        # Check diagonal (top-left to bottom-right)
-        for row in range(4):  # Rows 0-3
-            for col in range(5):  # Columns 0-4
-                if (matrix[row][col] == player_num and
-                    matrix[row + 1][col + 1] == player_num and
-                    matrix[row + 2][col + 2] == player_num):
-                    return True
-
-        return False
+        return result
 
     def get_achievement_info(self, achievement_id: str) -> Optional[AchievementDefinition]:
         """
@@ -294,7 +298,7 @@ class AchievementService:
         Returns:
             AchievementDefinition or None if not found
         """
-        return self.ACHIEVEMENTS.get(achievement_id)
+        return self.achievements.get(achievement_id)
 
     def list_all_achievements(self) -> List[AchievementDefinition]:
         """
@@ -303,4 +307,4 @@ class AchievementService:
         Returns:
             List of all achievement definitions
         """
-        return list(self.ACHIEVEMENTS.values())
+        return list(self.achievements.values())

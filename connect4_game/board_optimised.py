@@ -1,7 +1,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import List, Optional
+from typing import List, Optional, Dict
 
 
 # ---------------------------------------------------------
@@ -98,6 +98,61 @@ class BoardOptimised:
             return True
 
         return False
+
+    # -----------------------------------------------------
+    # Get winning positions
+    # -----------------------------------------------------
+    def get_winning_positions(self, player: Player) -> Optional[List[Dict[str, int]]]:
+        """
+        Return the list of 4 (row, col) positions that form a winning line
+        for the given player, or None if no winning line exists.
+
+        The returned row indices use the same bottom-based coordinate system
+        as drop_piece() / last_move (row 0 = bottom row).
+        """
+        grid = self.as_matrix()  # grid[row_from_top][col]
+        rows = self.ROWS
+        cols = self.COLS
+
+        directions = [
+            (0, 1),   # horizontal →
+            (1, 0),   # vertical ↑
+            (1, 1),   # diagonal ↗
+            (1, -1),  # diagonal ↖
+        ]
+
+        target = player.value
+
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] != target:
+                    continue
+
+                for dr, dc in directions:
+                    cells = []
+                    rr, cc = r, c
+
+                    for _ in range(4):
+                        if not (0 <= rr < rows and 0 <= cc < cols):
+                            cells = []
+                            break
+                        if grid[rr][cc] != target:
+                            cells = []
+                            break
+                        cells.append((rr, cc))
+                        rr += dr
+                        cc += dc
+
+                    if len(cells) == 4:
+                        # Convert from top-based grid index to bottom-based row index
+                        result: List[Dict[str, int]] = []
+                        for r_top, c_idx in cells:
+                            r_bottom = rows - 1 - r_top
+                            result.append({"row": r_bottom, "col": c_idx})
+                        return result
+
+        return None
+
 
     # -----------------------------------------------------
     # Matrix support (compatibility with old Board)

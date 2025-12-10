@@ -18,7 +18,9 @@ def test_achievement_service_initialization():
     """Test that achievement service initializes correctly"""
     service = AchievementService()
     assert service is not None
-    assert len(service.ACHIEVEMENTS) > 0
+    assert len(service.achievements) > 0
+    assert service.checkers is not None
+    assert len(service.checkers) > 0
 
 
 def test_first_win_achievement():
@@ -142,6 +144,126 @@ def test_close_call_achievement():
     assert len(close_call_achievements) == 2
 
 
+def test_ai_easy_victory_achievement():
+    """Test AI Easy victory achievement"""
+    service = AchievementService()
+    game = Game(game_id="test-game-ai-1")
+    game.set_players("player1", "ai-player", "Alice", "AI")
+    game.ai_difficulty = 1  # Easy difficulty
+
+    # Simulate a quick win for player 1
+    moves = [3, 2, 3, 2, 3, 2, 3]
+    for col in moves:
+        if not game.is_finished():
+            game.apply_move(col)
+
+    achievements = service.calculate_achievements(game)
+    achievement_ids = [a["achievementId"] for a in achievements]
+
+    assert "ai_easy_victory" in achievement_ids
+
+    # Find the ai_easy_victory achievement
+    ai_achievement = next(a for a in achievements if a["achievementId"] == "ai_easy_victory")
+    assert ai_achievement["playerId"] == "player1"
+    assert ai_achievement["metadata"]["ai_difficulty"] == 1
+    assert ai_achievement["metadata"]["difficulty_name"] == "EASY"
+
+
+def test_ai_medium_victory_achievement():
+    """Test AI Medium victory achievement"""
+    service = AchievementService()
+    game = Game(game_id="test-game-ai-2")
+    game.set_players("player1", "ai-player", "Alice", "AI")
+    game.ai_difficulty = 3  # Medium difficulty
+
+    # Simulate a win for player 1
+    moves = [3, 2, 3, 2, 3, 2, 3]
+    for col in moves:
+        if not game.is_finished():
+            game.apply_move(col)
+
+    achievements = service.calculate_achievements(game)
+    achievement_ids = [a["achievementId"] for a in achievements]
+
+    assert "ai_medium_victory" in achievement_ids
+
+    ai_achievement = next(a for a in achievements if a["achievementId"] == "ai_medium_victory")
+    assert ai_achievement["metadata"]["ai_difficulty"] == 3
+    assert ai_achievement["metadata"]["difficulty_name"] == "MEDIUM"
+
+
+def test_ai_hard_victory_achievement():
+    """Test AI Hard victory achievement"""
+    service = AchievementService()
+    game = Game(game_id="test-game-ai-3")
+    game.set_players("player1", "ai-player", "Alice", "AI")
+    game.ai_difficulty = 5  # Hard difficulty
+
+    # Simulate a win for player 1
+    moves = [3, 2, 3, 2, 3, 2, 3]
+    for col in moves:
+        if not game.is_finished():
+            game.apply_move(col)
+
+    achievements = service.calculate_achievements(game)
+    achievement_ids = [a["achievementId"] for a in achievements]
+
+    assert "ai_hard_victory" in achievement_ids
+
+    ai_achievement = next(a for a in achievements if a["achievementId"] == "ai_hard_victory")
+    assert ai_achievement["metadata"]["ai_difficulty"] == 5
+    assert ai_achievement["metadata"]["difficulty_name"] == "HARD"
+
+
+def test_ai_very_hard_victory_achievement():
+    """Test AI Very Hard victory achievement"""
+    service = AchievementService()
+    game = Game(game_id="test-game-ai-4")
+    game.set_players("player1", "ai-player", "Alice", "AI")
+    game.ai_difficulty = 8  # Very Hard difficulty
+
+    # Simulate a win for player 1
+    moves = [3, 2, 3, 2, 3, 2, 3]
+    for col in moves:
+        if not game.is_finished():
+            game.apply_move(col)
+
+    achievements = service.calculate_achievements(game)
+    achievement_ids = [a["achievementId"] for a in achievements]
+
+    assert "ai_very_hard_victory" in achievement_ids
+
+    ai_achievement = next(a for a in achievements if a["achievementId"] == "ai_very_hard_victory")
+    assert ai_achievement["metadata"]["ai_difficulty"] == 8
+    assert ai_achievement["metadata"]["difficulty_name"] == "VERY_HARD"
+
+
+def test_no_ai_achievement_for_wrong_difficulty():
+    """Test that AI achievements are not awarded for non-matching difficulties"""
+    service = AchievementService()
+    game = Game(game_id="test-game-ai-5")
+    game.set_players("player1", "ai-player", "Alice", "AI")
+    game.ai_difficulty = 2  # Not an exact match for any achievement
+
+    # Simulate a win for player 1
+    moves = [3, 2, 3, 2, 3, 2, 3]
+    for col in moves:
+        if not game.is_finished():
+            game.apply_move(col)
+
+    achievements = service.calculate_achievements(game)
+    achievement_ids = [a["achievementId"] for a in achievements]
+
+    # Should not get any AI-specific achievements
+    assert "ai_easy_victory" not in achievement_ids
+    assert "ai_medium_victory" not in achievement_ids
+    assert "ai_hard_victory" not in achievement_ids
+    assert "ai_very_hard_victory" not in achievement_ids
+
+    # But should still get first_win and other achievements
+    assert "first_win" in achievement_ids
+
+
 def test_no_achievements_for_unfinished_game():
     """Test that no achievements are awarded for unfinished games"""
     service = AchievementService()
@@ -221,6 +343,21 @@ if __name__ == "__main__":
 
     test_close_call_achievement()
     print("[PASS] Close call test passed")
+
+    test_ai_easy_victory_achievement()
+    print("[PASS] AI Easy victory test passed")
+
+    test_ai_medium_victory_achievement()
+    print("[PASS] AI Medium victory test passed")
+
+    test_ai_hard_victory_achievement()
+    print("[PASS] AI Hard victory test passed")
+
+    test_ai_very_hard_victory_achievement()
+    print("[PASS] AI Very Hard victory test passed")
+
+    test_no_ai_achievement_for_wrong_difficulty()
+    print("[PASS] No AI achievement for wrong difficulty test passed")
 
     test_no_achievements_for_unfinished_game()
     print("[PASS] Unfinished game test passed")

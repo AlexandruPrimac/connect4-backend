@@ -170,7 +170,23 @@ class GameService:
             game: The completed game instance
         """
         try:
-            # Calculate achievements
+            # Update player stats BEFORE calculating achievements
+            # This ensures achievements see the stats INCLUDING this game
+            if game.player_1_metadata:
+                game.player_1_metadata.games_played += 1
+                if game.winner:
+                    from connect4_game import Player
+                    if game.winner == Player.PLAYER_1:
+                        game.player_1_metadata.wins += 1
+
+            if game.player_2_metadata:
+                game.player_2_metadata.games_played += 1
+                if game.winner:
+                    from connect4_game import Player
+                    if game.winner == Player.PLAYER_2:
+                        game.player_2_metadata.wins += 1
+
+            # Calculate achievements (now with updated stats)
             achievements = self.achievement_service.calculate_achievements(game)
 
             logger.info(f"Game {game.game_id} completed. Calculated {len(achievements)} achievements")
@@ -188,7 +204,10 @@ class GameService:
 
             # Prepare game stats
             stats = {
-                "move_count": game.move_count,
+                "total_moves": game.move_count,
+                "player_1_moves": game.player_1_moves,
+                "player_2_moves": game.player_2_moves,
+                "game_duration_seconds": game.get_game_duration_seconds(),
                 "final_board": game.board.as_matrix()
             }
 

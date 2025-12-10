@@ -99,6 +99,10 @@ def post_ai_move(game_id: str, ai_request: AIMoveRequest = None):
     # Get difficulty from request or default
     difficulty = ai_request.difficulty if ai_request else 5
 
+    # Store AI difficulty in game for achievement tracking
+    if game.ai_difficulty is None:
+        game.ai_difficulty = difficulty
+
     # Instantiate an optimised AI player using the requested difficulty.
     ai_player = AIPlayer(difficulty=difficulty)
     column = ai_player.choose_move(game.board, game.current_player)
