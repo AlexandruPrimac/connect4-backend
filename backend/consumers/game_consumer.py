@@ -11,6 +11,8 @@ import threading
 from typing import Dict, List, Any
 from connect4_game import Game
 from backend.services import GameService, RabbitMQService
+from backend.services.achievement_service import AchievementService
+from backend.models import Player
 from backend.config import config
 
 logger = logging.getLogger(__name__)
@@ -90,8 +92,26 @@ class GameConsumer:
                 "matchId": "uuid",
                 "mode": "MULTIPLAYER",
                 "players": [
-                    {"playerId": "uuid", "playerName": "Alice", "side": "P1", "playerType": "HUMAN"},
-                    {"playerId": "uuid", "playerName": "Bob", "side": "P2", "playerType": "HUMAN"}
+                    {
+                        "playerId": "uuid",
+                        "playerName": "Alice",
+                        "side": "1",
+                        "playerType": "HUMAN",
+                        "discriminator": "1234",
+                        "pfpUrl": "https://...",
+                        "wins": 5,
+                        "gamesPlayed": 10
+                    },
+                    {
+                        "playerId": "uuid",
+                        "playerName": "Bob",
+                        "side": "2",
+                        "playerType": "HUMAN",
+                        "discriminator": "5678",
+                        "pfpUrl": "https://...",
+                        "wins": 3,
+                        "gamesPlayed": 8
+                    }
                 ],
                 "gameConfig": {}
             }
@@ -105,6 +125,10 @@ class GameConsumer:
             game_config = payload.get("gameConfig", {})
 
             logger.info(f"Setting up game: matchId={match_id}, mode={mode}")
+            logger.info(f"Full payload received: {json.dumps(payload, indent=2)}")
+            logger.info(f"Number of players: {len(players)}")
+            for idx, player in enumerate(players):
+                logger.info(f"  Player {idx}: side={player.get('side')}, name={player.get('playerName')}, type={player.get('playerType')}")
 
             # Create game instance using the game service
             game_instance = self._create_game_instance(match_id, mode, players, game_config)
@@ -145,24 +169,49 @@ class GameConsumer:
         """
         logger.info(f"Creating Connect 4 game instance for match {match_id}")
 
-        # Extract player information
-        player_1_data = next((p for p in players if p.get("side") == "P1"), None)
-        player_2_data = next((p for p in players if p.get("side") == "P2"), None)
+        # Extract player information (sides can be integers 1, 2 or strings "1", "2")
+        logger.info(f"Looking for players with side=1 and side=2")
+        logger.info(f"Available players sides: {[p.get('side') for p in players]}")
+
+        # Check for both integer and string side values
+        player_1_data = next((p for p in players if p.get("side") in [1, "1"]), None)
+        player_2_data = next((p for p in players if p.get("side") in [2, "2"]), None)
+
+        logger.info(f"Player 1 data found: {player_1_data is not None}")
+        logger.info(f"Player 2 data found: {player_2_data is not None}")
+
+        if player_1_data:
+            logger.info(f"  Player 1: {player_1_data.get('playerName')} (side={player_1_data.get('side')})")
+        else:
+            logger.error(f"  Player 1 NOT FOUND (looking for side=1 or '1')")
+
+        if player_2_data:
+            logger.info(f"  Player 2: {player_2_data.get('playerName')} (side={player_2_data.get('side')})")
+        else:
+            logger.error(f"  Player 2 NOT FOUND (looking for side=2 or '2')")
 
         if not player_1_data or not player_2_data:
-            raise ValueError("Both P1 and P2 players are required")
+            raise ValueError("Both player 1 and player 2 are required")
+
+        # Parse player data into Player objects
+        player_1 = Player.from_message(player_1_data)
+        player_2 = Player.from_message(player_2_data)
 
         # Create game instance with match_id as game_id
         game = Game(game_id=match_id)
 
         # Set player information
         game.set_players(
-            player_1_data.get("playerId"),
-            player_2_data.get("playerId"),
-            player_1_data.get("playerName", "Player 1"),
-            player_2_data.get("playerName", "Player 2"),
+            player_1.player_id,
+            player_2.player_id,
+            player_1.player_name,
+            player_2.player_name,
             match_id,
         )
+
+        # Store player metadata
+        game.player_1_metadata = player_1
+        game.player_2_metadata = player_2
 
         # Store reference to consumer for game-end callbacks
         game._message_consumer = self
@@ -170,7 +219,11 @@ class GameConsumer:
         # Add to game service
         self.game_service.games[match_id] = game
 
-        logger.info(f"✅ Connect 4 game created: {player_1_data['playerName']} vs {player_2_data['playerName']}")
+        logger.info(
+            f"Connect 4 game created: {player_1.get_display_name()} "
+            f"({player_1.wins}W/{player_1.games_played}GP) vs "
+            f"{player_2.get_display_name()} ({player_2.wins}W/{player_2.games_played}GP)"
+        )
 
         return game
 
@@ -183,7 +236,12 @@ class GameConsumer:
             players: List of player data
 
         Returns:
-            List of dicts with playerId and playerUrl
+            List of dicts with:
+            - playerId: Player's unique ID
+            - playerUrl: URL for the player to access the game
+            - playerName: Player's display name
+            - discriminator: Player's discriminator (optional)
+            - pfpUrl: Player's profile picture URL (optional)
         """
         player_urls = []
 
@@ -194,29 +252,36 @@ class GameConsumer:
         if match_id not in self.player_tokens:
             self.player_tokens[match_id] = {}
 
-        for player in players:
-            player_id = player.get("playerId")
-            player_name = player.get("playerName", "Player")
-            side = player.get("side")  # P1 or P2
-            player_type = player.get("playerType")
+        for player_data in players:
+            # Convert player dict to Player object
+            player = Player.from_message(player_data)
 
             # Skip AI players
-            if player_type == "AI" or player_id is None:
+            if player.is_ai() or not player.player_id:
                 continue
 
             # Generate secure token for this player
             token = str(uuid.uuid4())
-            self.player_tokens[match_id][player_id] = token
+            self.player_tokens[match_id][player.player_id] = token
 
-            # Generate player URL matching spec format
-            player_url = f"{base_url}/game/{match_id}/{side[1:]}"
+            # Generate clean player URL (frontend will fetch player data from backend)
+            player_url = f"{base_url}/game/{match_id}/{player.side}"
 
-            player_urls.append({
-                "playerId": player_id,
-                "playerUrl": player_url
-            })
+            player_data = {
+                "playerId": player.player_id,
+                "playerUrl": player_url,
+                "playerName": player.player_name,
+            }
 
-            logger.info(f"Generated URL for {player_name} ({side}): {player_url}")
+            # Add optional fields if they exist
+            if player.discriminator:
+                player_data["discriminator"] = player.discriminator
+            if player.pfp_url:
+                player_data["pfpUrl"] = player.pfp_url
+
+            player_urls.append(player_data)
+
+            logger.info(f"Generated URL for {player.get_display_name()} (Player {player.side}): {player_url}")
 
         return player_urls
 

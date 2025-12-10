@@ -7,6 +7,7 @@ from typing import Dict, Optional
 # been archived and should no longer be used.
 from connect4_game import Game
 from backend.models import CreateGameRequest, MoveRequest
+from backend.services.achievement_service import AchievementService
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +20,7 @@ class GameService:
 
     def __init__(self):
         self.games: Dict[str, Game] = {}
+        self.achievement_service = AchievementService()
 
     def set_games_dict(self, games: Dict[str, Game]):
         """
@@ -153,7 +155,74 @@ class GameService:
             logger.info(f"Move from platform player: {move.platform_player_id}")
 
         game.apply_move(move.column)
+
+        # Check if game ended and notify consumer if present
+        if game.is_finished() and hasattr(game, '_message_consumer'):
+            self._handle_game_completion(game)
+
         return game
+
+    def _handle_game_completion(self, game: Game):
+        """
+        Handle game completion: calculate achievements and notify consumer.
+
+        Args:
+            game: The completed game instance
+        """
+        try:
+            # Update player stats BEFORE calculating achievements
+            # This ensures achievements see the stats INCLUDING this game
+            if game.player_1_metadata:
+                game.player_1_metadata.games_played += 1
+                if game.winner:
+                    from connect4_game import Player
+                    if game.winner == Player.PLAYER_1:
+                        game.player_1_metadata.wins += 1
+
+            if game.player_2_metadata:
+                game.player_2_metadata.games_played += 1
+                if game.winner:
+                    from connect4_game import Player
+                    if game.winner == Player.PLAYER_2:
+                        game.player_2_metadata.wins += 1
+
+            # Calculate achievements (now with updated stats)
+            achievements = self.achievement_service.calculate_achievements(game)
+
+            logger.info(f"Game {game.game_id} completed. Calculated {len(achievements)} achievements")
+
+            # Prepare game outcome data
+            if game.winner:
+                from connect4_game import Player
+                winner_id = game.player_1_id if game.winner == Player.PLAYER_1 else game.player_2_id
+                winner_name = game.player_1_name if game.winner == Player.PLAYER_1 else game.player_2_name
+                outcome = "WIN"
+                winner_info = {"playerId": winner_id, "playerName": winner_name}
+            else:
+                outcome = "DRAW"
+                winner_info = None
+
+            # Prepare game stats
+            stats = {
+                "total_moves": game.move_count,
+                "player_1_moves": game.player_1_moves,
+                "player_2_moves": game.player_2_moves,
+                "game_duration_seconds": game.get_game_duration_seconds(),
+                "final_board": game.board.as_matrix()
+            }
+
+            # Notify the consumer to send GAME_ENDED message
+            if hasattr(game, '_message_consumer') and game._message_consumer:
+                game._message_consumer.send_game_ended(
+                    match_id=game.platform_game_id or game.game_id,
+                    outcome=outcome,
+                    winner=winner_info,
+                    stats=stats,
+                    achievements=achievements
+                )
+                logger.info(f"Sent GAME_ENDED message for game {game.game_id}")
+        except Exception as e:
+            logger.error(f"Error handling game completion: {e}", exc_info=True)
 
     def reset_game(self, game_id: str) -> Game:
         """

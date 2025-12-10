@@ -111,6 +111,7 @@ class RabbitMQService:
             "matchId": match_id,
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "payload": {
+                "gameId": self.game_id,
                 "matchId": match_id,
                 "status": "READY",
                 "players": player_urls
@@ -145,6 +146,7 @@ class RabbitMQService:
             "matchId": match_id,
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "payload": {
+                "gameId": self.game_id,
                 "matchId": match_id,
                 "status": "COMPLETED",
                 "outcome": outcome,
@@ -173,6 +175,7 @@ class RabbitMQService:
             "matchId": match_id,
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "payload": {
+                "gameId": self.game_id,
                 "matchId": match_id,
                 "error": error_type,
                 "message": error_message

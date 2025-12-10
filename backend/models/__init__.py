@@ -5,9 +5,11 @@ from .game_models import (
     MoveRequest,
     AIMoveRequest
 )
+from .player import Player
 
 __all__ = [
     "CreateGameRequest",
     "MoveRequest",
-    "AIMoveRequest"
+    "AIMoveRequest",
+    "Player"
 ]
