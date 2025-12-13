@@ -131,6 +131,18 @@ class GameOptimised:
             return self.player_2_metadata
         return None
 
+    def is_current_player_ai(self) -> bool:
+        """
+        Check if the current player is an AI.
+
+        Returns:
+            True if current player is AI, False otherwise
+        """
+        if self.current_player == Player.PLAYER_1:
+            return self.player_1_metadata and self.player_1_metadata.is_ai()
+        else:
+            return self.player_2_metadata and self.player_2_metadata.is_ai()
+
     def to_dict(self) -> Dict:
         result = {
             "game_id": self.game_id,

@@ -40,6 +40,17 @@ class Difficulty:
             return "VERY_HARD"
         return "UNKNOWN"
 
+    @staticmethod
+    def from_name(difficulty_name: str) -> int:
+        """Convert difficulty name to numeric level"""
+        difficulty_map = {
+            "EASY": Difficulty.EASY,
+            "MEDIUM": Difficulty.MEDIUM,
+            "HARD": Difficulty.HARD,
+            "VERY_HARD": Difficulty.VERY_HARD,
+        }
+        return difficulty_map.get(difficulty_name, Difficulty.MEDIUM)
+
 
 # All achievement definitions
 ACHIEVEMENTS: Dict[str, AchievementDefinition] = {

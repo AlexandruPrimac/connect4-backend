@@ -12,6 +12,7 @@ from typing import Dict, List, Any
 from connect4_game import Game
 from backend.services import GameService, RabbitMQService
 from backend.services.achievement_service import AchievementService
+from backend.services.achievement_definitions import Difficulty
 from backend.models import Player
 from backend.config import config
 
@@ -167,7 +168,7 @@ class GameConsumer:
         Returns:
             Game instance
         """
-        logger.info(f"Creating Connect 4 game instance for match {match_id}")
+        logger.info(f"Creating Connect 4 game instance for match {match_id}, mode={mode}")
 
         # Extract player information (sides can be integers 1, 2 or strings "1", "2")
         logger.info(f"Looking for players with side=1 and side=2")
@@ -176,6 +177,22 @@ class GameConsumer:
         # Check for both integer and string side values
         player_1_data = next((p for p in players if p.get("side") in [1, "1"]), None)
         player_2_data = next((p for p in players if p.get("side") in [2, "2"]), None)
+
+        # Handle AI mode - create AI player if missing
+        if mode == "AI" and not player_2_data:
+            logger.info("AI mode detected - creating AI player")
+            ai_difficulty_name = game_config.get("aiDifficulty", "MEDIUM")
+            ai_difficulty = Difficulty.from_name(ai_difficulty_name)
+
+            player_2_data = {
+                "playerId": f"AI-{match_id}",
+                "playerName": f"AI ({ai_difficulty_name})",
+                "side": "2",
+                "playerType": "AI",
+                "wins": 0,
+                "gamesPlayed": 0
+            }
+            logger.info(f"  Created AI Player: {player_2_data['playerName']} with difficulty={ai_difficulty}")
 
         logger.info(f"Player 1 data found: {player_1_data is not None}")
         logger.info(f"Player 2 data found: {player_2_data is not None}")
@@ -213,6 +230,12 @@ class GameConsumer:
         game.player_1_metadata = player_1
         game.player_2_metadata = player_2
 
+        # Store AI difficulty if in AI mode
+        if mode == "AI":
+            ai_difficulty_name = game_config.get("aiDifficulty", "MEDIUM")
+            game.ai_difficulty = Difficulty.from_name(ai_difficulty_name)
+            logger.info(f"  AI difficulty set to: {game.ai_difficulty}")
+
         # Store reference to consumer for game-end callbacks
         game._message_consumer = self
 
@@ -224,6 +247,15 @@ class GameConsumer:
             f"({player_1.wins}W/{player_1.games_played}GP) vs "
             f"{player_2.get_display_name()} ({player_2.wins}W/{player_2.games_played}GP)"
         )
+
+        # Auto-play first move if Player 1 is AI
+        if game.is_current_player_ai():
+            logger.info("Player 1 is AI - making first move")
+            from connect4_ai import AIPlayer
+            ai_player = AIPlayer(difficulty=game.ai_difficulty or 5)
+            column = ai_player.choose_move(game.board, game.current_player)
+            logger.info(f"AI Player 1 chose column {column}")
+            game.apply_move(column)
 
         return game
 

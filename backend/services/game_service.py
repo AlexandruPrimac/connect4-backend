@@ -6,8 +6,11 @@ from typing import Dict, Optional
 # Import the optimised Game from connect4_game.  The legacy engine has
 # been archived and should no longer be used.
 from connect4_game import Game
+from connect4_ai import AIPlayer, NeuralAIPlayer
+from connect4_ai.ai_config import get_ai_config
 from backend.models import CreateGameRequest, MoveRequest
 from backend.services.achievement_service import AchievementService
+from backend.services.achievement_definitions import Difficulty
 
 logger = logging.getLogger(__name__)
 
@@ -136,6 +139,7 @@ class GameService:
     def apply_move(self, game_id: str, move: MoveRequest) -> Game:
         """
         Apply a move to a game.
+        If next player is AI, automatically triggers AI move.
 
         Args:
             game_id: Game identifier
@@ -156,11 +160,62 @@ class GameService:
 
         game.apply_move(move.column)
 
+        # Auto-trigger AI move if it's AI's turn
+        if not game.is_finished() and game.is_current_player_ai():
+            logger.info(f"AI's turn detected - auto-triggering AI move")
+            ai_column = self._get_ai_move(game)
+            logger.info(f"AI chose column {ai_column}")
+            game.apply_move(ai_column)
+
         # Check if game ended and notify consumer if present
         if game.is_finished() and hasattr(game, '_message_consumer'):
             self._handle_game_completion(game)
 
         return game
+
+    def _get_ai_move(self, game: Game) -> int:
+        """
+        Get AI move for the current player.
+        Uses configuration to choose between MCTS and Neural AI.
+
+        Args:
+            game: Game instance
+
+        Returns:
+            Column number chosen by AI
+        """
+        # Get difficulty level
+        difficulty = game.ai_difficulty if game.ai_difficulty else 5
+
+        # Map difficulty number to name
+        difficulty_name = Difficulty.get_difficulty_name(difficulty)
+
+        # Get AI configuration for this difficulty
+        ai_config = get_ai_config(difficulty_name)
+
+        # Choose AI type based on configuration
+        if ai_config.ai_type == "NEURAL":
+            logger.info(f"Using Neural AI (model: {ai_config.policy_model_name})")
+            try:
+                ai_player = NeuralAIPlayer(
+                    policy_model_name=ai_config.policy_model_name,
+                    value_model_name=ai_config.value_model_name,
+                    fallback_models=ai_config.policy_fallback_models,
+                    temperature=ai_config.temperature,
+                    use_mcts_fallback=ai_config.use_mcts_fallback,
+                    mcts_difficulty=ai_config.mcts_difficulty
+                )
+            except Exception as e:
+                logger.error(f"Failed to create Neural AI: {e}", exc_info=True)
+                logger.warning("Falling back to MCTS")
+                ai_player = AIPlayer(difficulty=difficulty)
+        else:
+            # Default to MCTS
+            logger.info(f"Using MCTS AI (difficulty: {difficulty})")
+            ai_player = AIPlayer(difficulty=ai_config.mcts_difficulty)
+
+        column = ai_player.choose_move(game.board, game.current_player)
+        return column
 
     def _handle_game_completion(self, game: Game):
         """
