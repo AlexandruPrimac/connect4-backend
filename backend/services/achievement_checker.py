@@ -3,10 +3,12 @@ Achievement Checker for Connect 4 Game
 
 This module contains the logic for checking if achievements have been unlocked.
 Each achievement has its own dedicated checker method.
+
+This is a utility module used by both legacy and new achievement services.
 """
 from typing import Callable, Dict, List, Any
 from connect4_game import Game, Player, Board
-from .achievement_definitions import Difficulty
+from backend.infrastructure.achievement_definitions import Difficulty
 
 
 class AchievementChecker:

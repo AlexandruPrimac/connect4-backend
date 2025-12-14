@@ -2,22 +2,11 @@
 Achievement Definitions for Connect 4 Game
 
 This module defines all available achievements, their properties, and difficulty mappings.
+
+Part of Infrastructure layer - static configuration data.
 """
-from typing import Dict, Optional
-from dataclasses import dataclass
-
-
-@dataclass
-class AchievementDefinition:
-    """Definition of an achievement with its properties"""
-    achievement_id: str
-    name: str
-    description: str
-    achievement_type: str  # "binary" or "cumulative"
-    category: str = "gameplay"
-    target_value: Optional[int] = None  # For cumulative achievements
-    icon_url: Optional[str] = None
-    points: int = 10
+from typing import Dict
+from backend.domain.achievement import AchievementDefinition
 
 
 class Difficulty:
@@ -61,6 +50,7 @@ ACHIEVEMENTS: Dict[str, AchievementDefinition] = {
         description="Win your first game",
         achievement_type="binary",
         category="milestone",
+        target_value=None,
         icon_url="https://em-content.zobj.net/thumbs/160/twitter/376/trophy_1f3c6.png",
         points=10
     ),

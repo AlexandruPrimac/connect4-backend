@@ -11,8 +11,7 @@ import threading
 from typing import Dict, List, Any
 from connect4_game import Game
 from backend.services import GameService, RabbitMQService
-from backend.services.achievement_service import AchievementService
-from backend.services.achievement_definitions import Difficulty
+from backend.infrastructure.achievement_definitions import Difficulty
 from backend.models import Player
 from backend.config import config
 

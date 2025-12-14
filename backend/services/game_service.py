@@ -9,8 +9,9 @@ from connect4_game import Game
 from connect4_ai import AIPlayer, NeuralAIPlayer
 from connect4_ai.ai_config import get_ai_config
 from backend.models import CreateGameRequest, MoveRequest
-from backend.services.achievement_service import AchievementService
-from backend.services.achievement_definitions import Difficulty
+from backend.repositories.implementations.in_memory_achievement_repository import InMemoryAchievementRepository
+from backend.services.implementations.achievement_service_impl import AchievementServiceImpl
+from backend.infrastructure.achievement_definitions import Difficulty
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +24,9 @@ class GameService:
 
     def __init__(self):
         self.games: Dict[str, Game] = {}
-        self.achievement_service = AchievementService()
+        # Use new clean architecture achievement service
+        achievement_repo = InMemoryAchievementRepository()
+        self.achievement_service = AchievementServiceImpl(achievement_repo)
 
     def set_games_dict(self, games: Dict[str, Game]):
         """
@@ -242,7 +245,10 @@ class GameService:
                         game.player_2_metadata.wins += 1
 
             # Calculate achievements (now with updated stats)
-            achievements = self.achievement_service.calculate_achievements(game)
+            unlocks = self.achievement_service.calculate_unlocks(game)
+
+            # Convert unlocks to dict format for messaging
+            achievements = [unlock.to_dict() for unlock in unlocks]
 
             logger.info(f"Game {game.game_id} completed. Calculated {len(achievements)} achievements")
 

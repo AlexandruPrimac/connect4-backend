@@ -122,10 +122,12 @@ def test_achievements_in_game_service():
     print("Test 3: Direct Achievement Service Test")
     print("="*60)
 
-    from backend.services.achievement_service import AchievementService
+    from backend.repositories.implementations.in_memory_achievement_repository import InMemoryAchievementRepository
+    from backend.services.implementations.achievement_service_impl import AchievementServiceImpl
     from connect4_game import Game, Player
 
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="direct-test")
     game.set_players("player1", "player2", "Alice", "Bob")
 
@@ -135,19 +137,20 @@ def test_achievements_in_game_service():
         if not game.is_finished():
             game.apply_move(col)
 
-    achievements = service.calculate_achievements(game)
+    unlocks = service.calculate_unlocks(game)
 
     print(f"\nGame finished! Winner: {game.winner.name if game.winner else 'None'}")
     print(f"Move count: {game.move_count}")
-    print(f"\nAchievements unlocked: {len(achievements)}")
+    print(f"\nAchievements unlocked: {len(unlocks)}")
 
-    for achievement in achievements:
+    for unlock in unlocks:
+        achievement = unlock.to_dict()
         print(f"\n  - {achievement['achievementName']} ({achievement['achievementId']})")
         print(f"    Player: {achievement['playerId']}")
         print(f"    Timestamp: {achievement['timestamp']}")
         print(f"    Metadata: {json.dumps(achievement['metadata'], indent=6)}")
 
-    return achievements
+    return unlocks
 
 
 def main():

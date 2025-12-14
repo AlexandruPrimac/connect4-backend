@@ -11,6 +11,8 @@ class CreateGameRequest(BaseModel):
     player_2_id: str
     player_1_name: Optional[str] = None
     player_2_name: Optional[str] = None
+    # AI configuration
+    ai_difficulty: Optional[int] = None  # Optional: AI difficulty (1-10) if playing against AI
     # Platform integration fields (optional)
     platform_game_id: Optional[str] = None  # Platform's game ID for telemetry
     session_id: Optional[str] = None  # Optional: Platform-provided session ID

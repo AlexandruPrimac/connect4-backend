@@ -11,21 +11,22 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from connect4_game import Game
 from connect4_game.board_optimised import Player
-from backend.services.achievement_service import AchievementService
+from backend.repositories.implementations.in_memory_achievement_repository import InMemoryAchievementRepository
+from backend.services.implementations.achievement_service_impl import AchievementServiceImpl
 
 
 def test_achievement_service_initialization():
     """Test that achievement service initializes correctly"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     assert service is not None
-    assert len(service.achievements) > 0
-    assert service.checkers is not None
-    assert len(service.checkers) > 0
+    assert len(service.list_all_achievements()) > 0
 
 
 def test_first_win_achievement():
     """Test that first win achievement is awarded"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="test-game-1")
     game.set_players("player1", "player2", "Alice", "Bob")
 
@@ -37,7 +38,7 @@ def test_first_win_achievement():
             game.apply_move(col)
 
     # Calculate achievements
-    achievements = service.calculate_achievements(game)
+    achievements = service.calculate_unlocks(game)
 
     # Should have at least first_win achievement
     achievement_ids = [a["achievementId"] for a in achievements]
@@ -51,7 +52,8 @@ def test_first_win_achievement():
 
 def test_perfect_game_achievement():
     """Test perfect game achievement (win in 7 moves or less)"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="test-game-2")
     game.set_players("player1", "player2", "Alice", "Bob")
 
@@ -61,7 +63,7 @@ def test_perfect_game_achievement():
         if not game.is_finished():
             game.apply_move(col)
 
-    achievements = service.calculate_achievements(game)
+    achievements = service.calculate_unlocks(game)
     achievement_ids = [a["achievementId"] for a in achievements]
 
     assert "perfect_game" in achievement_ids
@@ -70,7 +72,8 @@ def test_perfect_game_achievement():
 
 def test_draw_achievement():
     """Test draw master achievement"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="test-game-3")
     game.set_players("player1", "player2", "Alice", "Bob")
 
@@ -96,7 +99,7 @@ def test_draw_achievement():
 
     # Only test if we actually got a draw
     if game.is_draw:
-        achievements = service.calculate_achievements(game)
+        achievements = service.calculate_unlocks(game)
         achievement_ids = [a["achievementId"] for a in achievements]
         assert "draw_master" in achievement_ids
 
@@ -109,7 +112,8 @@ def test_draw_achievement():
 
 def test_center_control_achievement():
     """Test center control achievement"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="test-game-4")
     game.set_players("player1", "player2", "Alice", "Bob")
 
@@ -119,7 +123,7 @@ def test_center_control_achievement():
         if not game.is_finished():
             game.apply_move(col)
 
-    achievements = service.calculate_achievements(game)
+    achievements = service.calculate_unlocks(game)
     achievement_ids = [a["achievementId"] for a in achievements]
 
     assert "center_control" in achievement_ids
@@ -127,7 +131,8 @@ def test_center_control_achievement():
 
 def test_close_call_achievement():
     """Test close call achievement (40+ moves)"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="test-game-5")
     game.set_players("player1", "player2", "Alice", "Bob")
 
@@ -135,7 +140,7 @@ def test_close_call_achievement():
     game.move_count = 40
     game.winner = Player.PLAYER_1
 
-    achievements = service.calculate_achievements(game)
+    achievements = service.calculate_unlocks(game)
     achievement_ids = [a["achievementId"] for a in achievements]
 
     assert "close_call" in achievement_ids
@@ -146,7 +151,8 @@ def test_close_call_achievement():
 
 def test_ai_easy_victory_achievement():
     """Test AI Easy victory achievement"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="test-game-ai-1")
     game.set_players("player1", "ai-player", "Alice", "AI")
     game.ai_difficulty = 1  # Easy difficulty
@@ -157,7 +163,7 @@ def test_ai_easy_victory_achievement():
         if not game.is_finished():
             game.apply_move(col)
 
-    achievements = service.calculate_achievements(game)
+    achievements = service.calculate_unlocks(game)
     achievement_ids = [a["achievementId"] for a in achievements]
 
     assert "ai_easy_victory" in achievement_ids
@@ -171,7 +177,8 @@ def test_ai_easy_victory_achievement():
 
 def test_ai_medium_victory_achievement():
     """Test AI Medium victory achievement"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="test-game-ai-2")
     game.set_players("player1", "ai-player", "Alice", "AI")
     game.ai_difficulty = 3  # Medium difficulty
@@ -182,7 +189,7 @@ def test_ai_medium_victory_achievement():
         if not game.is_finished():
             game.apply_move(col)
 
-    achievements = service.calculate_achievements(game)
+    achievements = service.calculate_unlocks(game)
     achievement_ids = [a["achievementId"] for a in achievements]
 
     assert "ai_medium_victory" in achievement_ids
@@ -194,7 +201,8 @@ def test_ai_medium_victory_achievement():
 
 def test_ai_hard_victory_achievement():
     """Test AI Hard victory achievement"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="test-game-ai-3")
     game.set_players("player1", "ai-player", "Alice", "AI")
     game.ai_difficulty = 5  # Hard difficulty
@@ -205,7 +213,7 @@ def test_ai_hard_victory_achievement():
         if not game.is_finished():
             game.apply_move(col)
 
-    achievements = service.calculate_achievements(game)
+    achievements = service.calculate_unlocks(game)
     achievement_ids = [a["achievementId"] for a in achievements]
 
     assert "ai_hard_victory" in achievement_ids
@@ -217,7 +225,8 @@ def test_ai_hard_victory_achievement():
 
 def test_ai_very_hard_victory_achievement():
     """Test AI Very Hard victory achievement"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="test-game-ai-4")
     game.set_players("player1", "ai-player", "Alice", "AI")
     game.ai_difficulty = 8  # Very Hard difficulty
@@ -228,7 +237,7 @@ def test_ai_very_hard_victory_achievement():
         if not game.is_finished():
             game.apply_move(col)
 
-    achievements = service.calculate_achievements(game)
+    achievements = service.calculate_unlocks(game)
     achievement_ids = [a["achievementId"] for a in achievements]
 
     assert "ai_very_hard_victory" in achievement_ids
@@ -240,7 +249,8 @@ def test_ai_very_hard_victory_achievement():
 
 def test_no_ai_achievement_for_wrong_difficulty():
     """Test that AI achievements are not awarded for non-matching difficulties"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="test-game-ai-5")
     game.set_players("player1", "ai-player", "Alice", "AI")
     game.ai_difficulty = 2  # Not an exact match for any achievement
@@ -251,7 +261,7 @@ def test_no_ai_achievement_for_wrong_difficulty():
         if not game.is_finished():
             game.apply_move(col)
 
-    achievements = service.calculate_achievements(game)
+    achievements = service.calculate_unlocks(game)
     achievement_ids = [a["achievementId"] for a in achievements]
 
     # Should not get any AI-specific achievements
@@ -266,20 +276,22 @@ def test_no_ai_achievement_for_wrong_difficulty():
 
 def test_no_achievements_for_unfinished_game():
     """Test that no achievements are awarded for unfinished games"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="test-game-6")
     game.set_players("player1", "player2", "Alice", "Bob")
 
     # Make just one move
     game.apply_move(3)
 
-    achievements = service.calculate_achievements(game)
+    achievements = service.calculate_unlocks(game)
     assert len(achievements) == 0
 
 
 def test_achievement_metadata():
     """Test that achievements have proper metadata"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
     game = Game(game_id="test-game-7")
     game.set_players("player1", "player2", "Alice", "Bob")
 
@@ -289,7 +301,7 @@ def test_achievement_metadata():
         if not game.is_finished():
             game.apply_move(col)
 
-    achievements = service.calculate_achievements(game)
+    achievements = service.calculate_unlocks(game)
 
     for achievement in achievements:
         # Check required fields
@@ -306,7 +318,8 @@ def test_achievement_metadata():
 
 def test_get_achievement_info():
     """Test getting achievement information"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
 
     info = service.get_achievement_info("first_win")
     assert info is not None
@@ -317,7 +330,8 @@ def test_get_achievement_info():
 
 def test_list_all_achievements():
     """Test listing all available achievements"""
-    service = AchievementService()
+    repo = InMemoryAchievementRepository()
+    service = AchievementServiceImpl(repo)
 
     all_achievements = service.list_all_achievements()
     assert len(all_achievements) > 0
