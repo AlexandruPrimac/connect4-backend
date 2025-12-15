@@ -169,6 +169,7 @@ class MessagingConfig:
     # Message types (platform protocol)
     MESSAGE_TYPE_GAME_SETUP: Final[str] = "GAME_SETUP"
     MESSAGE_TYPE_GAME_READY: Final[str] = "GAME_READY"
+    MESSAGE_TYPE_MOVE_PLAYED: Final[str] = "MOVE_PLAYED"
     MESSAGE_TYPE_GAME_ENDED: Final[str] = "GAME_ENDED"
     MESSAGE_TYPE_GAME_ERROR: Final[str] = "GAME_ERROR"
 

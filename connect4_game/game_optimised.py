@@ -40,6 +40,10 @@ class GameOptimised:
     player_1_moves: int = 0
     player_2_moves: int = 0
 
+    # Optional callback for move notifications (for telemetry/logging)
+    _move_callback: Optional[Any] = None
+    _message_consumer: Optional[Any] = None
+
     def set_players(self, p1: str, p2: str, player_1_name=None, player_2_name=None, platform_game_id=None):
         self.player_1_id = p1
         self.player_2_id = p2
@@ -79,6 +83,25 @@ class GameOptimised:
             self.player_1_moves += 1
         else:
             self.player_2_moves += 1
+
+        # Notify move callback for telemetry/logging (if set)
+        if self._message_consumer and hasattr(self._message_consumer, 'rabbitmq_service'):
+            try:
+                # Determine player info
+                player_metadata = self.player_1_metadata if self.current_player == Player.PLAYER_1 else self.player_2_metadata
+                if player_metadata:
+                    self._message_consumer.rabbitmq_service.send_move_played(
+                        match_id=self.platform_game_id or self.game_id,
+                        player_id=player_metadata.player_id,
+                        player_name=player_metadata.player_name,
+                        player_type=player_metadata.player_type,
+                        column=column,
+                        row=row,
+                        move_number=self.move_count,
+                        board_state=self.board.as_matrix()
+                    )
+            except Exception as e:
+                logger.warning(f"Failed to send move telemetry: {e}")
 
         if self.board.has_winner(self.current_player):
             self.winner = self.current_player

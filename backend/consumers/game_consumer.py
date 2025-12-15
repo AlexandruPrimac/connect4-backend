@@ -63,7 +63,12 @@ class GameConsumer:
             message = json.loads(body)
             message_type = message.get("type")
 
-            logger.info(f"Received message: type={message_type}, gameId={message.get('gameId')}")
+            # Log the full incoming message
+            logger.info("=" * 80)
+            logger.info("📥 RECEIVED RABBITMQ MESSAGE")
+            logger.info(f"Type: {message_type}")
+            logger.info(f"Full message: {json.dumps(message, indent=2)}")
+            logger.info("=" * 80)
 
             # Route to appropriate handler
             if message_type == "GAME_SETUP":
