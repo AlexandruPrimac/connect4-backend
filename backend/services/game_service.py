@@ -273,7 +273,12 @@ class GameService:
             }
 
             # Notify the consumer to send GAME_ENDED message
+            logger.info(f"📤 Game completion detected for {game.game_id}")
+            logger.info(f"   Has _message_consumer: {hasattr(game, '_message_consumer')}")
+            logger.info(f"   _message_consumer is not None: {hasattr(game, '_message_consumer') and game._message_consumer is not None}")
+
             if hasattr(game, '_message_consumer') and game._message_consumer:
+                logger.info(f"✅ Calling send_game_ended on message consumer")
                 game._message_consumer.send_game_ended(
                     match_id=game.platform_game_id or game.game_id,
                     outcome=outcome,
@@ -281,7 +286,9 @@ class GameService:
                     stats=stats,
                     achievements=achievements
                 )
-                logger.info(f"Sent GAME_ENDED message for game {game.game_id}")
+                logger.info(f"✅ Successfully called send_game_ended for game {game.game_id}")
+            else:
+                logger.error(f"❌ No message consumer attached to game {game.game_id}! GAME_ENDED will NOT be sent!")
         except Exception as e:
             logger.error(f"Error handling game completion: {e}", exc_info=True)
 

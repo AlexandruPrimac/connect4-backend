@@ -141,8 +141,18 @@ class GameConsumer:
             # Generate player URLs
             player_urls = self._generate_player_urls(match_id, players)
 
-            # Send GAME_READY message back to platform
+            # Send GAME_READY message back to platform (operational)
             self.rabbitmq_service.send_game_ready(match_id, player_urls)
+
+            # Send GAME_STARTED telemetry (analytics)
+            ai_difficulty = game_config.get("aiDifficulty") if mode == "AI" else None
+            self.rabbitmq_service.send_game_started_telemetry(
+                match_id=match_id,
+                player_1=players[0] if len(players) > 0 else {},
+                player_2=players[1] if len(players) > 1 else game_instance.player_2_metadata.__dict__ if hasattr(game_instance, 'player_2_metadata') else {},
+                game_mode=mode,
+                ai_difficulty=ai_difficulty
+            )
 
         except Exception as e:
             logger.error(f"Failed to setup game: {e}", exc_info=True)
@@ -339,7 +349,44 @@ class GameConsumer:
             stats: Game statistics
             achievements: List of unlocked achievements
         """
-        self.rabbitmq_service.send_game_ended(match_id, outcome, winner, stats, achievements)
+        # Send operational GAME_ENDED to platform.inbound (CRITICAL)
+        logger.info(f"🎯 Attempting to send GAME_ENDED for match {match_id}")
+        logger.info(f"   Outcome: {outcome}, Winner: {winner}")
+        logger.info(f"   Stats: {stats}")
+        logger.info(f"   Achievements: {achievements}")
+
+        try:
+            self.rabbitmq_service.send_game_ended(match_id, outcome, winner, stats, achievements)
+            logger.info(f"✅ Successfully sent GAME_ENDED for match {match_id}")
+        except Exception as e:
+            logger.error(f"❌ CRITICAL: Failed to send operational GAME_ENDED: {e}", exc_info=True)
+            # Re-raise to ensure caller knows this failed
+            raise
+
+        # Send analytical GAME_COMPLETED telemetry to platform.telemetry (NON-CRITICAL)
+        try:
+            game = self.game_service.games.get(match_id)
+            if game:
+                # Calculate duration
+                duration_seconds = 0
+                if hasattr(game, 'start_time') and hasattr(game, 'end_time') and game.end_time:
+                    duration_seconds = (game.end_time - game.start_time).total_seconds()
+                elif hasattr(game, 'start_time') and game.start_time:
+                    from datetime import datetime
+                    duration_seconds = (datetime.utcnow() - game.start_time).total_seconds()
+
+                total_moves = game.move_count if hasattr(game, 'move_count') else 0
+
+                self.rabbitmq_service.send_game_ended_telemetry(
+                    match_id=match_id,
+                    winner=winner,
+                    outcome=outcome,
+                    duration_seconds=duration_seconds,
+                    total_moves=total_moves,
+                    stats=stats
+                )
+        except Exception as e:
+            logger.warning(f"Non-critical: Failed to send GAME_COMPLETED telemetry: {e}")
 
         # Clean up game instance and tokens after 60 seconds
         def cleanup():

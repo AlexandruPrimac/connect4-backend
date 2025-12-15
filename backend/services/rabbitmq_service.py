@@ -37,6 +37,7 @@ class RabbitMQService:
         # Queue names
         self.inbound_queue = f"game.{game_id}.inbound"
         self.outbound_queue = "platform.inbound"
+        self.telemetry_queue = "platform.telemetry"
 
         # Separate connections for consuming and publishing
         # This is necessary because BlockingConnection is not thread-safe
@@ -68,9 +69,15 @@ class RabbitMQService:
             self.consume_connection = self._create_connection()
             self.consume_channel = self.consume_connection.channel()
 
-            # Declare queues
+            # Declare critical queues (MUST succeed)
             self.consume_channel.queue_declare(queue=self.inbound_queue, durable=True)
             self.consume_channel.queue_declare(queue=self.outbound_queue, durable=True)
+
+            # Declare telemetry queue (optional - don't block if unavailable)
+            try:
+                self.consume_channel.queue_declare(queue=self.telemetry_queue, durable=True)
+            except Exception as e:
+                logger.warning(f"Telemetry queue '{self.telemetry_queue}' unavailable during consumer setup: {e}")
 
             logger.info(f"Consumer connected to RabbitMQ at {self.host}:{self.port}")
             logger.info(f"Listening on queue: {self.inbound_queue}")
@@ -102,9 +109,17 @@ class RabbitMQService:
             self.publish_connection = self._create_connection()
             self.publish_channel = self.publish_connection.channel()
 
-            # Declare queues
+            # Declare critical queues (MUST succeed)
             self.publish_channel.queue_declare(queue=self.inbound_queue, durable=True)
             self.publish_channel.queue_declare(queue=self.outbound_queue, durable=True)
+
+            # Declare telemetry queue (optional - don't block if unavailable)
+            try:
+                self.publish_channel.queue_declare(queue=self.telemetry_queue, durable=True)
+                logger.info(f"Telemetry queue '{self.telemetry_queue}' is available")
+            except Exception as e:
+                logger.warning(f"Telemetry queue '{self.telemetry_queue}' unavailable: {e}")
+                logger.warning("Telemetry messages will fail, but operational messages will continue")
 
             logger.info(f"Publisher connected to RabbitMQ at {self.host}:{self.port}")
 
@@ -137,7 +152,7 @@ class RabbitMQService:
 
         logger.info("RabbitMQ connections closed")
 
-    def publish_message(self, message: Dict[str, Any]):
+    def publish_message(self, message: Dict[str, Any], queue: str = None):
         """
         Publish a message to the platform (thread-safe).
         Automatically reconnects if connection is closed.
@@ -145,7 +160,10 @@ class RabbitMQService:
 
         Args:
             message: Message dictionary (will be converted to JSON)
+            queue: Optional queue name (defaults to outbound_queue)
         """
+        target_queue = queue or self.outbound_queue
+
         with self._publish_lock:
             try:
                 # Ensure publish connection is alive
@@ -155,14 +173,14 @@ class RabbitMQService:
                 logger.info("=" * 80)
                 logger.info("📤 SENDING RABBITMQ MESSAGE")
                 logger.info(f"Type: {message.get('type')}")
-                logger.info(f"Queue: {self.outbound_queue}")
+                logger.info(f"Queue: {target_queue}")
                 #
                 logger.info(f"Full message: {json.dumps(message, indent=2)}")
                 logger.info("=" * 80)
 
                 self.publish_channel.basic_publish(
                     exchange='',
-                    routing_key=self.outbound_queue,
+                    routing_key=target_queue,
                     body=json.dumps(message),
                     properties=pika.BasicProperties(
                         delivery_mode=2,  # Make message persistent
@@ -212,6 +230,7 @@ class RabbitMQService:
     ):
         """
         Send MOVE_PLAYED message to platform for telemetry tracking.
+        Routes to dedicated telemetry queue for fault isolation.
 
         Args:
             match_id: Match identifier
@@ -242,8 +261,90 @@ class RabbitMQService:
             }
         }
 
-        self.publish_message(message)
-        logger.debug(f"Sent MOVE_PLAYED for match {match_id}: player={player_name}, column={column}, move={move_number}")
+        # Route to telemetry queue instead of main outbound queue
+        self.publish_message(message, queue=self.telemetry_queue)
+        logger.debug(f"Sent MOVE_PLAYED telemetry for match {match_id}: player={player_name}, column={column}, move={move_number}")
+
+    def send_game_started_telemetry(
+        self,
+        match_id: str,
+        player_1: Dict[str, Any],
+        player_2: Dict[str, Any],
+        game_mode: str,
+        ai_difficulty: Optional[str] = None
+    ):
+        """
+        Send GAME_STARTED telemetry event.
+        Routes to telemetry queue for analytics.
+
+        Args:
+            match_id: Match identifier
+            player_1: Player 1 data (playerId, playerName, playerType, etc.)
+            player_2: Player 2 data (playerId, playerName, playerType, etc.)
+            game_mode: Game mode (MULTIPLAYER, AI, etc.)
+            ai_difficulty: AI difficulty if applicable
+        """
+        message = {
+            "type": "GAME_STARTED",
+            "gameId": self.game_id,
+            "playerId": None,
+            "matchId": match_id,
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "payload": {
+                "gameId": self.game_id,
+                "matchId": match_id,
+                "gameMode": game_mode,
+                "player1": player_1,
+                "player2": player_2,
+                "aiDifficulty": ai_difficulty,
+                "startedAt": datetime.utcnow().isoformat() + "Z"
+            }
+        }
+
+        self.publish_message(message, queue=self.telemetry_queue)
+        logger.info(f"Sent GAME_STARTED telemetry for match {match_id}")
+
+    def send_game_ended_telemetry(
+        self,
+        match_id: str,
+        winner: Optional[Dict[str, str]],
+        outcome: str,
+        duration_seconds: float,
+        total_moves: int,
+        stats: Dict[str, Any]
+    ):
+        """
+        Send GAME_COMPLETED telemetry event.
+        Routes to telemetry queue for analytics (separate from operational GAME_ENDED).
+
+        Args:
+            match_id: Match identifier
+            winner: Winner data or None for draw
+            outcome: Game outcome (WIN, DRAW, FORFEIT)
+            duration_seconds: Game duration in seconds
+            total_moves: Total number of moves played
+            stats: Additional game statistics
+        """
+        message = {
+            "type": "GAME_COMPLETED",
+            "gameId": self.game_id,
+            "playerId": None,
+            "matchId": match_id,
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "payload": {
+                "gameId": self.game_id,
+                "matchId": match_id,
+                "outcome": outcome,
+                "winner": winner,
+                "durationSeconds": duration_seconds,
+                "totalMoves": total_moves,
+                "stats": stats,
+                "endedAt": datetime.utcnow().isoformat() + "Z"
+            }
+        }
+
+        self.publish_message(message, queue=self.telemetry_queue)
+        logger.info(f"Sent GAME_COMPLETED telemetry for match {match_id}: outcome={outcome}, moves={total_moves}")
 
     def send_game_ended(
         self,
@@ -342,9 +443,15 @@ class RabbitMQService:
                     self.consume_connection = self._create_connection()
                     self.consume_channel = self.consume_connection.channel()
 
-                    # Declare queues
+                    # Declare critical queues (MUST succeed)
                     self.consume_channel.queue_declare(queue=self.inbound_queue, durable=True)
                     self.consume_channel.queue_declare(queue=self.outbound_queue, durable=True)
+
+                    # Declare telemetry queue (optional - don't block if unavailable)
+                    try:
+                        self.consume_channel.queue_declare(queue=self.telemetry_queue, durable=True)
+                    except Exception as e:
+                        logger.warning(f"Telemetry queue '{self.telemetry_queue}' unavailable during reconnect: {e}")
 
                     logger.info("Consumer reconnected to RabbitMQ")
 
