@@ -24,6 +24,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.config import config
 from backend.services import GameService, RabbitMQService
 from backend.consumers import GameConsumer
+from backend.infrastructure.platform_achievement_sync import sync_achievements_to_platform
+
 
 # Configure logging
 logging.basicConfig(
@@ -153,6 +155,13 @@ def main():
 
     # Log configuration
     config.log_config(logger)
+
+    # 1) Sync achievements to the platform before starting services
+    try:
+        sync_achievements_to_platform()
+    except Exception as exc:
+        logger.error("Failed to sync achievements to platform: %s", exc, exc_info=True)
+        raise
 
     # Create SHARED game service for platform integration
     # This instance is used by BOTH RabbitMQ consumer AND REST API

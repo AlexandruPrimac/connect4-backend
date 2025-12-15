@@ -14,6 +14,23 @@ load_dotenv()
 class Config:
     """Application configuration"""
 
+    PLATFORM_SYNC_ACHIEVEMENTS: bool = os.getenv("PLATFORM_SYNC_ACHIEVEMENTS", "true").lower() in ("1", "true", "yes")
+
+    PLATFORM_BASE_URL: str = os.getenv("PLATFORM_BASE_URL", "http://localhost:8080")
+
+    PLATFORM_ACHIEVEMENTS_BULK_PATH: str = os.getenv(
+        "PLATFORM_ACHIEVEMENTS_BULK_PATH",
+        "/api/game-registry/games/{game_id}/achievements/bulk"
+    )
+
+    # Keycloak / OIDC token endpoint (password grant)
+    PLATFORM_TOKEN_URL: str = os.getenv("PLATFORM_TOKEN_URL", "")
+
+    PLATFORM_CLIENT_ID: str = os.getenv("PLATFORM_CLIENT_ID", "backend-client")
+    PLATFORM_CLIENT_SECRET: str = os.getenv("PLATFORM_CLIENT_SECRET", "")
+    PLATFORM_USERNAME: str = os.getenv("PLATFORM_USERNAME", "")
+    PLATFORM_PASSWORD: str = os.getenv("PLATFORM_PASSWORD", "")
+
     # FastAPI settings
     FASTAPI_HOST: str = os.getenv("FASTAPI_HOST", "0.0.0.0")
     FASTAPI_PORT: int = int(os.getenv("FASTAPI_PORT", "8000"))

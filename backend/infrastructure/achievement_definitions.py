@@ -239,4 +239,14 @@ ACHIEVEMENTS: Dict[str, AchievementDefinition] = {
         icon_url="https://em-content.zobj.net/thumbs/160/twitter/376/glowing-star_1f31f.png",
         points=150
     ),
+    "diagonal_wins_10": AchievementDefinition(
+        achievement_id="diagonal_wins_10",
+        name="Diagonal Specialist",
+        description="Win 10 games using a diagonal connect four",
+        achievement_type="cumulative",
+        category="strategy",
+        target_value=10,
+        icon_url="https://em-content.zobj.net/thumbs/160/twitter/376/straight-ruler_1f4cf.png",
+        points=70
+    ),
 }
