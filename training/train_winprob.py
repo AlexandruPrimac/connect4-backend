@@ -2,39 +2,50 @@
 train_winprob.py
 ================
 
-This script trains a model to predict the eventual outcome of a
-Connect Four game from a given board state and player to move.  The
-target variable ``result`` encodes the outcome from the perspective
-of the player to move: 1 for a win, 0 for a draw and -1 for a loss.
-The model attempts to predict this categorical outcome and can be used
-to estimate win probabilities during game play.
+Train a win-probability model for Connect Four with MLflow tracking.
 
-Usage
------
-
-.. code-block:: bash
-
+Example:
     python -m training.train_winprob \
-        --data-path path/to/dataset.parquet \
+        --data-path data/processed/selfplay.parquet \
         --model-output models/winprob_model_1.joblib
-
 """
 
 from __future__ import annotations
 
 import argparse
 import logging
+import os
+import ast
+from pathlib import Path
 
-import pandas as pd  # type: ignore
-from sklearn.ensemble import RandomForestClassifier  # type: ignore
-from sklearn.metrics import classification_report, accuracy_score
+import numpy as np
+import pandas as pd
+import joblib
+
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
-import joblib  # type: ignore
+from sklearn.metrics import accuracy_score, classification_report, f1_score
 
+import mlflow
+import mlflow.sklearn
+
+
+# -------------------------------------------------------------------
+# LOGGING
+# -------------------------------------------------------------------
+
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
+# -------------------------------------------------------------------
+# DATA LOADING
+# -------------------------------------------------------------------
+
 def load_dataset(path: str) -> pd.DataFrame:
+    if not Path(path).exists():
+        raise FileNotFoundError(f"Dataset not found: {Path(path).resolve()}")
+
     if path.endswith(".csv"):
         return pd.read_csv(path)
     elif path.endswith(".parquet"):
@@ -43,44 +54,109 @@ def load_dataset(path: str) -> pd.DataFrame:
         raise ValueError("Unsupported file extension; use .csv or .parquet")
 
 
-def prepare_features(df: pd.DataFrame) -> tuple:
-    # Flatten board into separate columns and include player_to_move
+def normalize_flattened_board(x):
+    if isinstance(x, list):
+        return x
+    if isinstance(x, np.ndarray):
+        return x.tolist()
+    if isinstance(x, str):
+        return ast.literal_eval(x)
+    raise TypeError(f"Unsupported flattened_board type: {type(x)}")
+
+
+# -------------------------------------------------------------------
+# FEATURE PREPARATION
+# -------------------------------------------------------------------
+
+def prepare_features(df: pd.DataFrame):
     board_matrix = pd.DataFrame(df["flattened_board"].tolist(), index=df.index)
     board_matrix = board_matrix.add_prefix("cell_")
     X = pd.concat([board_matrix, df[["player_to_move"]]], axis=1)
-    # Shift result to {0, 1, 2} for classification: -1 -> 0, 0 -> 1, 1 -> 2
     y = df["result"].map({-1: 0, 0: 1, 1: 2})
     return X, y
 
 
+# -------------------------------------------------------------------
+# TRAINING
+# -------------------------------------------------------------------
+
 def train_model(X: pd.DataFrame, y: pd.Series) -> RandomForestClassifier:
-    clf = RandomForestClassifier(n_estimators=200, random_state=42)
+    clf = RandomForestClassifier(
+        n_estimators=200,
+        random_state=42,
+        n_jobs=-1,
+    )
     clf.fit(X, y)
     return clf
 
 
+# -------------------------------------------------------------------
+# MAIN
+# -------------------------------------------------------------------
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Train a win-probability model for Connect Four")
-    parser.add_argument("--data-path", required=True, help="Path to the dataset (CSV or Parquet)")
-    parser.add_argument("--model-output", required=True, help="Path to save the trained model (joblib)")
-    parser.add_argument("--test-size", type=float, default=0.2, help="Fraction of data to use for testing")
-    parser.add_argument("--random-state", type=int, default=42, help="Random seed for train/test split")
+    parser = argparse.ArgumentParser(description="Train win-probability model")
+    parser.add_argument("--data-path", required=True)
+    parser.add_argument("--model-output", required=True)
+    parser.add_argument("--test-size", type=float, default=0.2)
+
+    # MLflow
+    parser.add_argument("--mlflow-uri", default=os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000"))
+    parser.add_argument("--mlflow-exp", default="connect4-winprob")
+    parser.add_argument("--run-name", default=None)
+
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO)
-    logger.info(f"Loading dataset from {args.data_path}")
+
+    mlflow.set_tracking_uri(args.mlflow_uri)
+    mlflow.set_experiment(args.mlflow_exp)
+
+    run_name = args.run_name or Path(args.model_output).stem
+
+    logger.info(f"Starting MLflow run: {run_name}")
+
+    logger.info(f"Loading dataset: {args.data_path}")
     df = load_dataset(args.data_path)
+    df["flattened_board"] = df["flattened_board"].apply(normalize_flattened_board)
+
     X, y = prepare_features(df)
+
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=args.test_size, random_state=args.random_state)
-    logger.info(f"Training win-probability model on {len(X_train)} samples; testing on {len(X_test)} samples")
-    clf = train_model(X_train, y_train)
-    # Evaluate
-    y_pred = clf.predict(X_test)
-    acc = accuracy_score(y_test, y_pred)
-    logger.info(f"Test accuracy: {acc:.3f}")
-    logger.info("Classification report:\n" + classification_report(y_test, y_pred, zero_division=0))
-    joblib.dump(clf, args.model_output)
-    logger.info(f"Model saved to {args.model_output}")
+        X, y, test_size=args.test_size, random_state=42
+    )
+
+    with mlflow.start_run(run_name=run_name):
+
+        # Params
+        mlflow.log_param("model_type", "RandomForestClassifier")
+        mlflow.log_param("n_estimators", 200)
+        mlflow.log_param("test_size", args.test_size)
+        mlflow.log_param("n_rows", len(df))
+
+        clf = train_model(X_train, y_train)
+
+        y_pred = clf.predict(X_test)
+        acc = accuracy_score(y_test, y_pred)
+        f1 = f1_score(y_test, y_pred, average="macro")
+        report = classification_report(y_test, y_pred, zero_division=0)
+
+        logger.info(f"Accuracy: {acc:.4f}")
+        logger.info(f"Macro F1: {f1:.4f}")
+        logger.info("Classification report:\n" + report)
+
+        # Metrics
+        mlflow.log_metric("accuracy", acc)
+        mlflow.log_metric("f1_macro", f1)
+
+        # Artifacts
+        model_path = Path(args.model_output)
+        model_path.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump(clf, model_path)
+        mlflow.log_artifact(str(model_path), artifact_path="models")
+
+        report_path = Path("reports") / f"{model_path.stem}_report.txt"
+        report_path.parent.mkdir(exist_ok=True)
+        report_path.write_text(report)
+        mlflow.log_artifact(str(report_path), artifact_path="reports")
 
 
 if __name__ == "__main__":
