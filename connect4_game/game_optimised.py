@@ -14,6 +14,9 @@ class GameOptimised:
     game_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     board: BoardOptimised = field(default_factory=BoardOptimised)
 
+    # TensorBoard monitor
+    _tb_monitor: Optional[Any] = None
+
     player_1_id: Optional[str] = None
     player_2_id: Optional[str] = None
     player_1_name: Optional[str] = None
@@ -43,6 +46,10 @@ class GameOptimised:
     # Optional callback for move notifications (for telemetry/logging)
     _move_callback: Optional[Any] = None
     _message_consumer: Optional[Any] = None
+
+    # Setters
+    def set_tensorboard_monitor(self, monitor):
+        self._tb_monitor = monitor
 
     def set_players(self, p1: str, p2: str, player_1_name=None, player_2_name=None, platform_game_id=None):
         self.player_1_id = p1
@@ -78,6 +85,14 @@ class GameOptimised:
         self.last_move = {"row": row, "col": column}
         self.move_count += 1
 
+        if self._tb_monitor:
+            self._tb_monitor.log_move(
+                move_number=self.move_count,
+                chosen_move=column,
+                decision_time_ms=0.0,  # set by caller if needed
+                win_probability=None,  # filled externally for ML players
+            )
+
         # Track individual player moves
         if self.current_player == Player.PLAYER_1:
             self.player_1_moves += 1
@@ -108,12 +123,16 @@ class GameOptimised:
             positions = self.board.get_winning_positions(self.current_player)
             self.winning_positions = positions or None
             self.end_time = datetime.utcnow()
+            if self._tb_monitor:
+                self._tb_monitor.log_outcome("win", self.game_id)
             return
 
         if self.board.is_full():
             self.is_draw = True
             self.winning_positions = None
             self.end_time = datetime.utcnow()
+            if self._tb_monitor:
+                self._tb_monitor.log_outcome("draw", self.game_id)
             return
 
         self.current_player = self.current_player.opponent
