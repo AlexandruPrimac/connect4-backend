@@ -60,3 +60,4 @@ htmlcov/
 *.tmp
 *.swp
 *.bak
+/.dockerignore

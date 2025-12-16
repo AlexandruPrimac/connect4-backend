@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  backend:
+    build: .
+    container_name: connect4-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - FASTAPI_HOST=0.0.0.0
+      - FASTAPI_PORT=8000
+      - RABBITMQ_HOST=app_rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=${RABBITMQ_USER:-guest}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+      - GAME_ID=11111111-1111-1111-1111-111111111111
+      - GAME_PORT=8001
+      - PLATFORM_SYNC_ACHIEVEMENTS=${PLATFORM_SYNC_ACHIEVEMENTS:-false}
+      - PLATFORM_BASE_URL=${PLATFORM_BASE_URL:-http://localhost:8080}
+      - PLATFORM_TOKEN_URL=${PLATFORM_TOKEN_URL:-}
+      - PLATFORM_CLIENT_ID=${PLATFORM_CLIENT_ID:-backend-client}
+      - PLATFORM_CLIENT_SECRET=${PLATFORM_CLIENT_SECRET:-}
+      - PLATFORM_USERNAME=${PLATFORM_USERNAME:-}
+      - PLATFORM_PASSWORD=${PLATFORM_PASSWORD:-}
+    volumes:
+      # Mount models directory to access large model files without copying them into the image
+      - ./models:/app/models
+      # Mount source code for development hot-reloading (comment out for production)
+      - ./backend:/app/backend
+      - ./connect4_game:/app/connect4_game
+      - ./connect4_ai:/app/connect4_ai
+    restart: unless-stopped
+    networks:
+      - backend_dev
+
+networks:
+  backend_dev:
+    name: back-network-dev
+    external: true
