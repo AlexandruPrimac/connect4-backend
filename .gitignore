@@ -72,4 +72,3 @@ htmlcov/
 /models/*.pt
 /models/*.pth
 /runs/
-/models
