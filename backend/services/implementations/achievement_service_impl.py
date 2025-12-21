@@ -125,6 +125,10 @@ class AchievementServiceImpl:
         if not player_metadata:
             return None
 
+        # Check if this achievement is already unlocked - if so, skip it
+        if self._repository.has_unlocked(player_id, achievement_id):
+            return None
+
         # Calculate current progress
         progress = self._calculate_cumulative_progress(
             achievement_id,

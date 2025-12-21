@@ -69,71 +69,71 @@ class AchievementChecker:
         return game.is_draw
 
     # Cumulative achievement checkers (based on player stats, not game state)
-    # Note: These check for exact milestones (e.g., wins == 5) to ensure the achievement
-    # is only awarded once when the player first reaches the milestone.
+    # Note: These check if the milestone has been reached (e.g., wins >= 5) so that
+    # all cumulative achievements tracking the same metric can be updated with current progress.
 
     @staticmethod
     def check_games_win_5(game: Game, player: Player, **kwargs) -> bool:
-        """Check if player just won their 5th game"""
+        """Check if player has won 5 or more games"""
         player_metadata = kwargs.get('player_metadata')
         if not player_metadata:
             return False
-        # Only trigger when player reaches exactly 5 wins (first time)
-        return player_metadata.wins == 5 and game.winner == player
+        # Check if player has reached the milestone
+        return player_metadata.wins >= 5 and game.winner == player
 
     @staticmethod
     def check_games_win_10(game: Game, player: Player, **kwargs) -> bool:
-        """Check if player just won their 10th game"""
+        """Check if player has won 10 or more games"""
         player_metadata = kwargs.get('player_metadata')
         if not player_metadata:
             return False
-        # Only trigger when player reaches exactly 10 wins (first time)
-        return player_metadata.wins == 10 and game.winner == player
+        # Check if player has reached the milestone
+        return player_metadata.wins >= 10 and game.winner == player
 
     @staticmethod
     def check_games_win_25(game: Game, player: Player, **kwargs) -> bool:
-        """Check if player just won their 25th game"""
+        """Check if player has won 25 or more games"""
         player_metadata = kwargs.get('player_metadata')
         if not player_metadata:
             return False
-        # Only trigger when player reaches exactly 25 wins (first time)
-        return player_metadata.wins == 25 and game.winner == player
+        # Check if player has reached the milestone
+        return player_metadata.wins >= 25 and game.winner == player
 
     @staticmethod
     def check_games_win_50(game: Game, player: Player, **kwargs) -> bool:
-        """Check if player just won their 50th game"""
+        """Check if player has won 50 or more games"""
         player_metadata = kwargs.get('player_metadata')
         if not player_metadata:
             return False
-        # Only trigger when player reaches exactly 50 wins (first time)
-        return player_metadata.wins == 50 and game.winner == player
+        # Check if player has reached the milestone
+        return player_metadata.wins >= 50 and game.winner == player
 
     @staticmethod
     def check_games_played_10(game: Game, player: Player, **kwargs) -> bool:
-        """Check if player just completed their 10th game"""
+        """Check if player has completed 10 or more games"""
         player_metadata = kwargs.get('player_metadata')
         if not player_metadata:
             return False
-        # Only trigger when player reaches exactly 10 games (first time)
-        return player_metadata.games_played == 10
+        # Check if player has reached the milestone
+        return player_metadata.games_played >= 10
 
     @staticmethod
     def check_games_played_25(game: Game, player: Player, **kwargs) -> bool:
-        """Check if player just completed their 25th game"""
+        """Check if player has completed 25 or more games"""
         player_metadata = kwargs.get('player_metadata')
         if not player_metadata:
             return False
-        # Only trigger when player reaches exactly 25 games (first time)
-        return player_metadata.games_played == 25
+        # Check if player has reached the milestone
+        return player_metadata.games_played >= 25
 
     @staticmethod
     def check_games_played_50(game: Game, player: Player, **kwargs) -> bool:
-        """Check if player just completed their 50th game"""
+        """Check if player has completed 50 or more games"""
         player_metadata = kwargs.get('player_metadata')
         if not player_metadata:
             return False
-        # Only trigger when player reaches exactly 50 games (first time)
-        return player_metadata.games_played == 50
+        # Check if player has reached the milestone
+        return player_metadata.games_played >= 50
 
     @staticmethod
     def check_ai_easy_victory(game: Game, player: Player, **kwargs) -> bool:

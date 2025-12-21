@@ -47,9 +47,12 @@ class InMemoryAchievementRepository(IAchievementRepository):
         # Add to player's unlock list
         self._player_unlocks[unlock.player_id].append(unlock)
 
-        # Update cache
+        # Update cache only if achievement is actually completed
+        # For cumulative achievements, check metadata["completed"]
+        # For binary achievements, it's always completed when unlocked
         cache_key = (unlock.player_id, unlock.achievement_id)
-        self._unlocked_cache[cache_key] = True
+        if unlock.metadata and unlock.metadata.get("completed", False):
+            self._unlocked_cache[cache_key] = True
 
         return unlock
 
