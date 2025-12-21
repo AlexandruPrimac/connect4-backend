@@ -1,0 +1,126 @@
+schema: '2.0'
+stages:
+  train_difficulty_1:
+    cmd: python training/train_all.py --data 
+      data/processed/selfplay_10000_1_2025-11-30_23-02-56.parquet --difficulty 1
+    deps:
+    - path: data/processed/selfplay_10000_1_2025-11-30_23-02-56.parquet
+      hash: md5
+      md5: 2735afa0bcfb3a241b6a952e09f01f6c
+      size: 1529387
+    - path: training/train_all.py
+      hash: md5
+      md5: 794840a03a28cadd706572923f2088d2
+      size: 8805
+    params:
+      params.yaml:
+        train_all.difficulty: 1
+        train_all.test_size: 0.2
+    outs:
+    - path: models/policy_model_1.joblib
+      hash: md5
+      md5: a4b419afad63edfbc2c92912a37ee18f
+      size: 1147661889
+    - path: models/winprob_model_1.joblib
+      hash: md5
+      md5: f9df717ca4b092f0f0e3e869934f7d61
+      size: 83368865
+    - path: reports/policy_report_diff_1.txt
+      hash: md5
+      md5: d4cef98411c8c631f586dcdfeb00c688
+      size: 609
+    - path: reports/winprob_report_diff_1.txt
+      hash: md5
+      md5: 127bdb3b236c0de126161f4e6374331a
+      size: 389
+  train_difficulty_3:
+    cmd: python training/train_all.py --data 
+      data/processed/selfplay_5000_3_2025-11-30_23-32-51.parquet --difficulty 3
+    deps:
+    - path: data/processed/selfplay_5000_3_2025-11-30_23-32-51.parquet
+      hash: md5
+      md5: 6984966af87d3ccbc39c0cf70ab7b1c5
+      size: 1239408
+    - path: training/train_all.py
+      hash: md5
+      md5: 794840a03a28cadd706572923f2088d2
+      size: 8805
+    params:
+      params.yaml:
+        train_all.difficulty: 1
+        train_all.test_size: 0.2
+    outs:
+    - path: models/policy_model_3.joblib
+      hash: md5
+      md5: 1f56cf2b891896570f73b14d60e46fb4
+      size: 1228962369
+    - path: reports/policy_report_diff_3.txt
+      hash: md5
+      md5: a23d7cb09c1c4daebba8cbc7c189906a
+      size: 609
+    - path: reports/winprob_report_diff_3.txt
+      hash: md5
+      md5: c55e8b55af687b64c9739de25c326ecd
+      size: 389
+  train_difficulty_6:
+    cmd: python training/train_all.py --data 
+      data/processed/selfplay_5000_6_2025-12-01_00-15-03.parquet --difficulty 6
+    deps:
+    - path: data/processed/selfplay_5000_6_2025-12-01_00-15-03.parquet
+      hash: md5
+      md5: 3dc6081c5614d0f2ad583fc1936167b0
+      size: 1212149
+    - path: training/train_all.py
+      hash: md5
+      md5: 794840a03a28cadd706572923f2088d2
+      size: 8805
+    params:
+      params.yaml:
+        train_all.difficulty: 1
+        train_all.test_size: 0.2
+    outs:
+    - path: models/policy_model_6.joblib
+      hash: md5
+      md5: 551b4f8ba48a721bba959c92465e888e
+      size: 1014483009
+    - path: reports/policy_report_diff_6.txt
+      hash: md5
+      md5: def9d3a7174783af979e1917bd6ce2d5
+      size: 609
+    - path: reports/winprob_report_diff_6.txt
+      hash: md5
+      md5: 15c3ee9fa51972e6ef09b2b4ba0e9830
+      size: 389
+  train_difficulty_8:
+    cmd: python training/train_all.py --data 
+      data/processed/selfplay_5000_8_2025-12-01_08-54-50.parquet --difficulty 8
+    deps:
+    - path: data/processed/selfplay_5000_8_2025-12-01_08-54-50.parquet
+      hash: md5
+      md5: 0d56c0dedc9d4764a782e70d1c15a1cb
+      size: 1130187
+    - path: training/train_all.py
+      hash: md5
+      md5: 794840a03a28cadd706572923f2088d2
+      size: 8805
+    params:
+      params.yaml:
+        train_all.difficulty: 1
+        train_all.test_size: 0.2
+    outs:
+    - path: models/policy_model_8.joblib
+      hash: md5
+      md5: 71f2ce7eda999d8548c86a272dc3f033
+      size: 843218529
+    - path: models/winprob_model_8.joblib
+      hash: md5
+      md5: fd7dc484e8c5a68f222fb18e06d0d8f8
+      size: 72942625
+    - path: reports/policy_report_diff_8.txt
+      hash: md5
+      md5: a9822f2af6beb14e12e6a40a20de697b
+      size: 609
+    - path: reports/winprob_report_diff_8.txt
+      hash: md5
+      md5: 2893e46ebdf85f3f06d989e6c63d7359
+      size: 389

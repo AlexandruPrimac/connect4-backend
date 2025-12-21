@@ -1,0 +1,66 @@
+stages:
+  train_difficulty_1:
+    cmd: python training/train_all.py --data data/processed/selfplay_10000_1_2025-11-30_23-02-56.parquet --difficulty 1
+    deps:
+      - training/train_all.py
+      - data/processed/selfplay_10000_1_2025-11-30_23-02-56.parquet
+    params:
+      - train_all.difficulty
+      - train_all.test_size
+    outs:
+      - models/policy_model_1.joblib
+      - models/winprob_model_1.joblib
+    metrics:
+      - reports/policy_report_diff_1.txt:
+          cache: false
+      - reports/winprob_report_diff_1.txt:
+          cache: false
+
+  train_difficulty_3:
+    cmd: python training/train_all.py --data data/processed/selfplay_5000_3_2025-11-30_23-32-51.parquet --difficulty 3
+    deps:
+      - training/train_all.py
+      - data/processed/selfplay_5000_3_2025-11-30_23-32-51.parquet
+    params:
+      - train_all.difficulty
+      - train_all.test_size
+    outs:
+      - models/policy_model_3.joblib
+    metrics:
+      - reports/policy_report_diff_3.txt:
+          cache: false
+      - reports/winprob_report_diff_3.txt:
+          cache: false
+
+  train_difficulty_6:
+    cmd: python training/train_all.py --data data/processed/selfplay_5000_6_2025-12-01_00-15-03.parquet --difficulty 6
+    deps:
+      - training/train_all.py
+      - data/processed/selfplay_5000_6_2025-12-01_00-15-03.parquet
+    params:
+      - train_all.difficulty
+      - train_all.test_size
+    outs:
+      - models/policy_model_6.joblib
+    metrics:
+      - reports/policy_report_diff_6.txt:
+          cache: false
+      - reports/winprob_report_diff_6.txt:
+          cache: false
+
+  train_difficulty_8:
+    cmd: python training/train_all.py --data data/processed/selfplay_5000_8_2025-12-01_08-54-50.parquet --difficulty 8
+    deps:
+      - training/train_all.py
+      - data/processed/selfplay_5000_8_2025-12-01_08-54-50.parquet
+    params:
+      - train_all.difficulty
+      - train_all.test_size
+    outs:
+      - models/policy_model_8.joblib
+      - models/winprob_model_8.joblib
+    metrics:
+      - reports/policy_report_diff_8.txt:
+          cache: false
+      - reports/winprob_report_diff_8.txt:
+          cache: false

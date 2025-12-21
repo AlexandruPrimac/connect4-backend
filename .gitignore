@@ -61,3 +61,15 @@ htmlcov/
 *.swp
 *.bak
 /.dockerignore
+
+# =========================
+# DVC - Data Version Control
+# =========================
+/data/processed/*.parquet
+/models/*.joblib
+/models/*.h5
+/models/*.keras
+/models/*.pt
+/models/*.pth
+/runs/
+/models
