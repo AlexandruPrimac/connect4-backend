@@ -13,7 +13,7 @@ from backend.models import CreateGameRequest, MoveRequest
 from backend.repositories.implementations.in_memory_achievement_repository import InMemoryAchievementRepository
 from backend.services.implementations.achievement_service_impl import AchievementServiceImpl
 from backend.infrastructure.achievement_definitions import Difficulty
-from monitoring.tensorboard_monitor import TensorBoardMonitor
+from backend.monitoring import TensorBoardMonitor
 
 logger = logging.getLogger(__name__)
 
@@ -72,9 +72,6 @@ class GameService:
             request.player_2_name,
             request.platform_game_id
         )
-
-        # Attach TensorBoard monitor to game
-        from monitoring.tensorboard_monitor import TensorBoardMonitor
 
         # Create a NEW monitor per game
         monitor = TensorBoardMonitor(log_dir="runs")
