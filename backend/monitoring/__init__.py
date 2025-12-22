@@ -1,2 +1,3 @@
-class TensorBoardMonitor:
-    pass
+from .tensorboard_monitor import TensorBoardMonitor
+
+__all__ = ["TensorBoardMonitor"]

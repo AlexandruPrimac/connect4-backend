@@ -35,5 +35,5 @@ services:
 
 networks:
   backend_dev:
-    name: back-network-dev
+    name: back-network
     external: true
