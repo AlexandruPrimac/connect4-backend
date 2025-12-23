@@ -1,93 +1,597 @@
-# connect-4-backend
+# Connect-4 Backend - Team 1
 
+A modular Connect-4 game backend that integrates with a gaming platform, featuring ML-powered AI opponents and comprehensive game session management.
 
+## Overview
 
-## Getting started
+This backend manages:
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- **Game Sessions** - Multi-instance game management with player tracking
+- **AI Opponents** - ML-powered AI with 10 difficulty levels using MCTS and neural networks
+- **Achievement System** - Achievement tracking, unlocking, and platform synchronization
+- **Platform Integration** - RabbitMQ-based communication with the gaming platform
+- **ML Pipeline** - DVC-managed training pipeline for policy and win-probability models
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Tech Stack
 
-## Add your files
+- **Python 3.11+**
+- **FastAPI** (async web framework)
+- **Uvicorn** (ASGI server)
+- **RabbitMQ** (message broker for platform integration)
+- **Pika** (RabbitMQ client)
+- **scikit-learn** (ML models)
+- **MLflow** (experiment tracking)
+- **DVC** (data & model versioning)
+- **TensorBoard** (training monitoring)
+- **Docker + Docker Compose** (containerization)
 
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Architecture
+
+- **Clean Architecture** with **Domain-Driven Design**
+- **Hexagonal Architecture** (ports & adapters pattern)
+- **Repository Pattern** for data access
+- **Service Layer** for business logic
+- **Strategy Pattern** for AI implementations
+- **RabbitMQ Consumer** for platform event integration
+
+---
+
+## Project Structure
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/kdg-ti/inf-curriculum/domain-integration/integration-5/2025-2026/team1/connect-4-backend.git
-git branch -M main
-git push -uf origin main
+connect-4-backend/
+├── api/                           # ML API service (policy & win-prob endpoints)
+│   └── main.py                    # FastAPI ML inference API
+├── backend/                       # Main game backend service
+│   ├── consumers/                 # RabbitMQ consumers (platform integration)
+│   ├── domain/                    # Domain models (game state, achievements, moves)
+│   ├── infrastructure/            # Infrastructure concerns (constants, platform sync)
+│   ├── models/                    # Data models (game models, player)
+│   ├── monitoring/                # Gameplay analytics & TensorBoard
+│   ├── repositories/              # Repository pattern implementations
+│   │   ├── interfaces/            # Repository interfaces (ports)
+│   │   └── implementations/       # In-memory implementations (adapters)
+│   ├── routes/                    # FastAPI routes & mappers
+│   ├── services/                  # Service layer (business logic)
+│   │   ├── ai_strategies/         # AI strategy implementations (MCTS, Neural)
+│   │   ├── implementations/       # Service implementations
+│   │   └── interfaces/            # Service interfaces
+│   ├── config.py                  # Configuration management
+│   ├── main.py                    # FastAPI application entry point
+│   └── run_with_platform.py       # Platform integration runner
+├── connect4_game/                 # Game engine (board logic, rules)
+├── connect4_ai/                   # AI implementations (MCTS, neural players)
+├── dataset_generation/            # Self-play dataset generation
+├── training/                      # ML model training scripts
+├── models/                        # Trained ML models (*.joblib)
+├── data/                          # DVC-tracked datasets
+├── reports/                       # Model evaluation reports
+├── monitoring/                    # Monitoring dashboards & analytics
+├── mlruns/                        # MLflow experiment tracking
+├── dvc.yaml                       # DVC pipeline definition
+├── params.yaml                    # DVC pipeline parameters
+├── requirements.txt               # Python dependencies
+└── docker-compose.yml             # Docker Compose configuration
 ```
 
-## Integrate with your tools
+---
 
-* [Set up project integrations](https://gitlab.com/kdg-ti/inf-curriculum/domain-integration/integration-5/2025-2026/team1/connect-4-backend/-/settings/integrations)
+## Modules & Services
 
-## Collaborate with your team
+### 1. Game Backend Service (backend/)
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+The main FastAPI application that manages game sessions, players, and achievements.
 
-## Test and Deploy
+#### Key HTTP APIs:
 
-Use the built-in continuous integration in GitLab.
+- `POST /games` - Create a new game session
+- `GET /games/{game_id}` - Get game state
+- `POST /games/{game_id}/move` - Make a player move
+- `POST /games/{game_id}/ai-move` - Request AI move
+- `GET /games` - List all active games
+- `POST /games/{game_id}/reset` - Reset a game
+- `DELETE /games/{game_id}` - Delete a game
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+#### Architecture Layers:
 
-***
+**Domain Layer** (`backend/domain/`)
+- Core business entities: `GameState`, `Achievement`, `Move`, `PlayerInfo`
+- Domain enums: `GameStatus`, `PlayerType`, `AchievementType`
 
-# Editing this README
+**Service Layer** (`backend/services/`)
+- `GameService` - Game lifecycle management
+- `AIService` - AI opponent coordination
+- `AchievementService` - Achievement checking and unlocking
+- `RabbitMQService` - Platform message handling
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+**Repository Layer** (`backend/repositories/`)
+- `GameRepository` - Game state persistence
+- `AchievementRepository` - Achievement data access
+- In-memory implementations (can be swapped for database implementations)
 
-## Suggestions for a good README
+**Routes Layer** (`backend/routes/`)
+- REST API endpoints
+- Request/response mappers
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+#### AI Strategy Pattern:
 
-## Name
-Choose a self-explaining name for your project.
+The service supports multiple AI strategies:
+- **MCTS Strategy** (`mcts_strategy.py`) - Monte Carlo Tree Search
+- **Neural Strategy** (`neural_strategy.py`) - ML model-based play
+- **AI Strategy Factory** - Dynamic strategy selection based on difficulty
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+#### Platform Integration:
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+- **RabbitMQ Consumer** (`game_consumer.py`) - Listens to platform events
+- **Achievement Sync** (`platform_achievement_sync.py`) - Syncs achievements to platform
+- Handles game lifecycle events: `GAME_READY`, `GAME_ENDED`, `GAME_ERROR`
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+---
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+### 2. ML API Service (api/)
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+FastAPI service exposing ML models for AI gameplay.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+#### Key HTTP APIs:
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+- `POST /policy?difficulty={1-10}` - Get best move prediction
+- `POST /win-prob?difficulty={1-10}` - Get win probability estimation
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+#### Features:
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+- **Multi-difficulty support** - 10 AI difficulty levels (1=easy, 10=expert)
+- **Model caching** - Lazy loading with in-memory cache
+- **Startup warmup** - Preloads models for difficulties 1, 3, 6
+- **Request validation** - Pydantic models for board state
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+#### Request Format:
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+```json
+{
+  "board": [
+    [0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 1, 0, 0, 0],
+    [0, 0, 2, 1, 0, 0, 0],
+    [0, 0, 2, 1, 2, 0, 0]
+  ],
+  "player_to_move": 1
+}
+```
 
-## License
-For open source projects, say how it is licensed.
+---
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+### 3. ML Training Pipeline (DVC)
+
+DVC-managed pipeline for training policy and win-probability models.
+
+#### Pipeline Stages:
+
+1. `train_difficulty_1` - Train models for difficulty 1 (10k games)
+2. `train_difficulty_3` - Train models for difficulty 3 (5k games)
+3. `train_difficulty_6` - Train models for difficulty 6 (5k games)
+4. `train_difficulty_8` - Train models for difficulty 8 (5k games)
+
+#### Outputs:
+
+- **Models**: `models/policy_model_{difficulty}.joblib`
+- **Models**: `models/winprob_model_{difficulty}.joblib`
+- **Reports**: `reports/policy_report_diff_{difficulty}.txt`
+- **Reports**: `reports/winprob_report_diff_{difficulty}.txt`
+
+#### DVC Commands:
+
+```bash
+# Run entire pipeline
+dvc repro
+
+# Run specific stage
+dvc repro train_difficulty_3
+
+# Show pipeline DAG
+dvc dag
+
+# Push models to remote storage
+dvc push
+```
+
+---
+
+### 4. Dataset Generation
+
+Self-play dataset generation for training ML models.
+
+#### Scripts:
+
+- `dataset_generation/generator.py` - Single-threaded self-play
+- `dataset_generation/generator_parallel.py` - Parallel self-play generation
+
+#### Features:
+
+- MCTS-based self-play
+- Configurable game count and MCTS iterations
+- Outputs in Parquet format for efficient storage
+- Tracks board states, moves, and game outcomes
+
+---
+
+### 5. Monitoring & Analytics
+
+#### TensorBoard Integration:
+
+```bash
+# View training metrics
+tensorboard --logdir=runs/
+```
+
+#### Gameplay Analysis:
+
+- `monitoring/analyze_gameplay.py` - Post-game analytics
+- `monitoring/tensorboard_monitor.py` - Real-time training monitoring
+
+#### MLflow Tracking:
+
+```bash
+# View experiment tracking UI
+mlflow ui --backend-store-uri file:./mlruns
+```
+
+---
+
+## How the System Works
+
+### Game Flow
+
+1. **Game Creation** - Platform or player creates a game via `POST /games`
+2. **Player Moves** - Players make moves via `POST /games/{game_id}/move`
+3. **AI Moves** - AI responds via `POST /games/{game_id}/ai-move`
+   - GameService delegates to AIService
+   - AIService uses AIStrategyFactory to get appropriate strategy
+   - Neural strategy calls ML API for move prediction
+4. **Achievement Checking** - AchievementChecker evaluates after each move
+5. **Platform Events** - RabbitMQ service publishes game events to platform
+
+### Platform Integration Flow
+
+1. **Platform sends message** → RabbitMQ queue
+2. **GameConsumer receives message** → Parses event type
+3. **Service layer processes** → Updates game state
+4. **Achievements synced** → POST to platform achievements endpoint
+5. **Response sent** → RabbitMQ publishes result back to platform
+
+### ML Inference Flow
+
+1. **Game requests AI move** → Calls ML API service
+2. **ML API loads model** → Gets model for requested difficulty
+3. **Model predicts** → Returns column to play
+4. **Game applies move** → Updates game state
+5. **Achievement check** → Evaluates achievement criteria
+
+---
+
+## Prerequisites
+
+- **Python 3.11+**
+- **Docker + Docker Compose** (for RabbitMQ and containerized deployment)
+- **Git** (for version control)
+- **DVC** (for data/model versioning) - `pip install dvc`
+
+---
+
+## Environment Files
+
+Copy `.env.example` to `.env` and configure:
+
+```bash
+cp .env.example .env
+```
+
+### Key Environment Variables:
+
+```env
+# FastAPI Settings
+FASTAPI_HOST=0.0.0.0
+FASTAPI_PORT=8000
+GAME_PORT=8001
+
+# RabbitMQ Settings
+RABBITMQ_HOST=localhost
+RABBITMQ_PORT=5672
+RABBITMQ_USER=guest
+RABBITMQ_PASSWORD=guest
+
+# Game Settings
+GAME_ID=11111111-1111-1111-1111-111111111111
+
+# Platform Integration
+PLATFORM_SYNC_ACHIEVEMENTS=false
+PLATFORM_BASE_URL=http://localhost:6969
+PLATFORM_TOKEN_URL=http://localhost:8180/realms/platform-core/protocol/openid-connect/token
+PLATFORM_CLIENT_ID=backend-client
+PLATFORM_CLIENT_SECRET=
+PLATFORM_USERNAME=dev@example.com
+PLATFORM_PASSWORD=password
+```
+
+---
+
+## Run Locally (Development)
+
+This runs the backend locally with hot-reloading.
+
+### 1. Create Python Virtual Environment
+
+```bash
+python -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+```
+
+### 2. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 3. Configure Environment
+
+```bash
+cp .env.example .env
+# Edit .env with your configuration
+```
+
+### 4. Run Game Backend Service
+
+```bash
+python backend/main.py
+```
+
+The game backend runs on **http://localhost:8000**
+
+### 5. Run ML API Service (Optional - for AI opponents)
+
+```bash
+cd api
+uvicorn main:app --host 0.0.0.0 --port 8001
+```
+
+The ML API runs on **http://localhost:8001**
+
+### 6. Access API Documentation
+
+- **Game Backend**: http://localhost:8000/docs
+- **ML API**: http://localhost:8001/docs
+
+---
+
+## Run with Docker Compose
+
+This runs the complete stack in Docker containers.
+
+### 1. Configure Environment
+
+```bash
+cp .env.example .env
+# Edit .env if needed
+```
+
+### 2. Build and Start Services
+
+```bash
+docker-compose up -d
+```
+
+### 3. View Logs
+
+```bash
+docker-compose logs -f backend
+```
+
+### 4. Stop Services
+
+```bash
+docker-compose down
+```
+
+---
+
+## Platform Integration
+
+### Running with Platform Integration
+
+When integrating with the gaming platform (Keycloak + RabbitMQ):
+
+1. **Ensure platform is running** (follow platform README)
+2. **Configure environment**:
+   ```bash
+   # Set in .env
+   PLATFORM_SYNC_ACHIEVEMENTS=true
+   PLATFORM_BASE_URL=http://localhost:6969
+   RABBITMQ_HOST=app_rabbitmq  # Use Docker network name
+   ```
+3. **Run with platform consumer**:
+   ```bash
+   python backend/run_with_platform.py
+   ```
+
+This starts both the FastAPI server and RabbitMQ consumer.
+
+---
+
+## DVC Pipeline
+
+### Initialize DVC (First Time)
+
+```bash
+# Initialize DVC
+dvc init
+
+# Add remote storage (optional)
+dvc remote add -d storage s3://my-bucket/dvc-storage
+# or local remote:
+dvc remote add -d storage /path/to/storage
+```
+
+### Run Training Pipeline
+
+```bash
+# Run entire pipeline
+dvc repro
+
+# Run specific difficulty training
+dvc repro train_difficulty_3
+
+# Show pipeline status
+dvc status
+
+# Show pipeline DAG
+dvc dag
+```
+
+### Generate New Datasets
+
+```bash
+# Generate dataset (parallel)
+python dataset_generation/generator_parallel.py --games 5000 --difficulty 3 --workers 8
+
+# Add to DVC tracking
+dvc add data/processed/selfplay_5000_3_*.parquet
+```
+
+### View Training Results
+
+```bash
+# View MLflow experiments
+mlflow ui
+
+# View TensorBoard logs
+tensorboard --logdir=runs/
+```
+
+---
+
+## Testing
+
+```bash
+# Run all tests
+python -m pytest tests/
+
+# Run specific test file
+python -m pytest tests/test_api.py
+
+# Run with coverage
+python -m pytest --cov=backend tests/
+```
+
+---
+
+## Services / URLs
+
+### Local Development:
+
+- **Game Backend**: http://localhost:8000
+- **Game Backend Docs**: http://localhost:8000/docs
+- **ML API**: http://localhost:8001
+- **ML API Docs**: http://localhost:8001/docs
+- **MLflow UI**: http://localhost:5000 (run `mlflow ui`)
+- **TensorBoard**: http://localhost:6006 (run `tensorboard --logdir=runs/`)
+
+### Docker Deployment:
+
+- **Backend**: http://localhost:8000
+
+### Platform Services (when integrated):
+
+- **Platform API**: http://localhost:6969
+- **Keycloak**: http://localhost:8180
+- **RabbitMQ Management**: http://localhost:15672
+
+---
+
+## API Examples
+
+### Create a Game
+
+```bash
+curl -X POST http://localhost:8000/games \
+  -H "Content-Type: application/json" \
+  -d '{
+    "player1_id": "player-123",
+    "player1_name": "Alice",
+    "player2_id": "ai",
+    "player2_name": "AI",
+    "ai_difficulty": 5
+  }'
+```
+
+### Make a Move
+
+```bash
+curl -X POST http://localhost:8000/games/{game_id}/move \
+  -H "Content-Type: application/json" \
+  -d '{
+    "player_id": "player-123",
+    "column": 3
+  }'
+```
+
+### Get AI Move
+
+```bash
+curl -X POST http://localhost:8000/games/{game_id}/ai-move \
+  -H "Content-Type: application/json" \
+  -d '{
+    "difficulty": 5
+  }'
+```
+
+### ML API - Get Policy Prediction
+
+```bash
+curl -X POST http://localhost:8001/policy?difficulty=5 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "board": [[0,0,0,0,0,0,0], ...],
+    "player_to_move": 1
+  }'
+```
+
+---
+
+## Development Guide
+
+### Adding New Achievements
+
+1. Define achievement in `backend/infrastructure/achievement_definitions.py`
+2. Add check logic in `backend/services/achievement_checker.py`
+3. Sync to platform via `backend/infrastructure/platform_achievement_sync.py`
+
+### Adding New AI Strategies
+
+1. Create strategy class in `backend/services/ai_strategies/`
+2. Implement `AIStrategy` interface
+3. Register in `ai_strategy_factory.py`
+
+### Training New Models
+
+1. Generate dataset: `python dataset_generation/generator_parallel.py`
+2. Add stage to `dvc.yaml`
+3. Run training: `dvc repro`
+4. Evaluate: Check `reports/` directory
+
+---
+
+## Troubleshooting
+
+### Models Not Found
+
+```bash
+# Ensure models directory exists
+ls -la models/
+
+# Pull models from DVC remote
+dvc pull
+
+# Or train models locally
+dvc repro
+```
